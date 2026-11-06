@@ -86,14 +86,21 @@ export type CaseRow = Awaited<ReturnType<typeof listCases>>["rows"][number];
 
 export async function caseStats(user: CurrentUser, opts: { mine?: boolean } = {}) {
   const base: Prisma.CaseWhereInput = { AND: [caseScope(user), opts.mine ? { reporterId: user.id } : {}] };
-  const [total, done, vendor, atVendor, draft] = await Promise.all([
-    prisma.case.count({ where: base }),
-    prisma.case.count({ where: { AND: [base, { stage: { in: FINAL } }] } }),
-    prisma.case.count({ where: { AND: [base, { stage: { in: AFTER_VENDOR } }, { stage: { notIn: FINAL } }] } }),
-    prisma.case.count({ where: { AND: [base, { stage: "PERBAIKAN_VENDOR" }] } }),
-    prisma.case.count({ where: { AND: [base, { isDraft: true }] } }),
-  ]);
-  return { total, done, active: total - done, vendor, atVendor, draft };
+  // Satu query groupBy (lebih cepat daripada banyak count terpisah).
+  const groups = await prisma.case.groupBy({ by: ["stage", "isDraft"], where: base, _count: { _all: true } });
+  const sum = (pred: (g: (typeof groups)[number]) => boolean) => groups.filter(pred).reduce((n, g) => n + g._count._all, 0);
+  const total = sum(() => true);
+  const done = sum((g) => FINAL.includes(g.stage as Stage));
+  return {
+    total,
+    done,
+    active: total - done,
+    vendor: sum((g) => AFTER_VENDOR.includes(g.stage as Stage) && !FINAL.includes(g.stage as Stage)),
+    atVendor: sum((g) => g.stage === "PERBAIKAN_VENDOR"),
+    draft: sum((g) => g.isDraft),
+    /** Kasus yang tahapnya dipegang role user */
+    queue: sum((g) => OWNED_STAGES[user.role].includes(g.stage as Stage)),
+  };
 }
 
 /** Kasus yang sedang menunggu aksi role ini (tahap dipegang role user). */

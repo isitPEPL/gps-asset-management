@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
-import { caseStats, filterOptions, listCases, myQueueCount, parseFilters } from "@/lib/case-queries";
+import { caseStats, filterOptions, listCases, parseFilters } from "@/lib/case-queries";
 import { Card, CardHeader, PageHeader, StatCard, buttonClass } from "@/components/ui";
 import { CaseTable, Pagination } from "@/components/case-table";
 import { CaseFilterBar } from "@/components/case-filters";
@@ -11,7 +11,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const params = { q: filters.q, region: filters.region, estate: filters.estate, status: filters.status || undefined };
 
   if (user.role === "ASISTEN_KEBUN") {
-    const [stats, list, queue] = await Promise.all([caseStats(user, { mine: true }), listCases(user, { ...filters, mine: true }), myQueueCount(user)]);
+    const [stats, list] = await Promise.all([caseStats(user, { mine: true }), listCases(user, { ...filters, mine: true })]);
+    const queue = stats.queue;
     return (
       <>
         <PageHeader
@@ -38,7 +39,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [stats, list, options, queue] = await Promise.all([caseStats(user), listCases(user, filters), filterOptions(user), myQueueCount(user)]);
+  const [stats, list, options] = await Promise.all([caseStats(user), listCases(user, filters), filterOptions(user)]);
+  const queue = stats.queue;
 
   if (user.role === "VENDOR") {
     return (

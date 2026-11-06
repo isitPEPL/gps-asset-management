@@ -78,7 +78,7 @@ Akun demo (password `demo12345`): `asisten.sbne@demo.local`, `rosit@demo.local` 
 
 ## Fase pengerjaan
 
-- **Fase 1**: login & role, master data + seed, alur kasus lengkap, upload foto, dashboard per role, daftar & detail kasus.
+- **Fase 1** (selesai, diuji end-to-end): login & role, master data + seed, alur kasus lengkap, upload foto, dashboard per role, daftar & detail kasus.
 - **Fase 2**: Database GPS & riwayat IMEI, Stok Backup (kirim / catat kembali), keputusan IMEI lama (Backup / Afkir / Hilang), kelola user & import CSV.
 - **Fase 3**: Dashboard Monitoring (grafik), PDF & export Excel, notifikasi dalam aplikasi, popup Detail Laporan.
 

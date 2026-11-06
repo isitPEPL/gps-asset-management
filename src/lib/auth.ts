@@ -17,6 +17,10 @@ export const auth = betterAuth({
       vendorId: { type: "string", required: false, input: false },
     },
   },
-  session: { expiresIn: 60 * 60 * 24 * 7 },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7,
+    // Simpan data sesi di cookie bertanda tangan 5 menit agar tidak query database tiap request.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
+  },
   plugins: [nextCookies()],
 });
