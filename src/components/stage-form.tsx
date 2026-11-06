@@ -1,0 +1,332 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { saveDraftAction, submitStepAction } from "@/app/(app)/kasus/actions";
+import type { ChecklistItem, ChecklistValue } from "@/lib/checklists";
+import { DAMAGE_CATEGORIES, DAMAGE_TYPES, WARRANTY_LABEL } from "@/lib/checklists";
+import type { AttachmentInput, StepPayload } from "@/lib/stage-forms";
+import type { Action, Stage } from "@/lib/workflow";
+import { suggestWarranty } from "@/lib/warranty";
+import { FileUploader } from "./file-uploader";
+import { Badge, Button, Card, CardHeader, Input, Label, Select, Textarea, cn } from "./ui";
+
+export type StageFormProps = {
+  caseId: string;
+  caseNumber: string;
+  stage: Stage;
+  items: ChecklistItem[];
+  actions: { action: Action; label: string; tone: "primary" | "secondary" | "danger" }[];
+  draft: StepPayload | null;
+  device: { imei: string; assetNo: string | null; estate: string; pemanen: string | null; warrantyStart: string | null };
+  userName: string;
+  aside?: React.ReactNode;
+};
+
+const NOTES_LABEL: Partial<Record<Stage, { label: string; required?: boolean; placeholder?: string }>> = {
+  PENGECEKAN_AWAL: { label: "Catatan pengecekan", placeholder: "Tulis hasil pengecekan di estate." },
+  VERIFIKASI_ROSIT: { label: "Catatan ROSIT", placeholder: "Hasil pemeriksaan teknis awal." },
+  PEMERIKSAAN_OPTR: { label: "Temuan teknis", required: true },
+  PERBAIKAN_VENDOR: { label: "Catatan vendor" },
+  QC_OPTR: { label: "Catatan QC", required: true },
+  ROSIT_PASCA_QC: { label: "Catatan pemeriksaan", required: true, placeholder: "Tulis hasil pencocokan IMEI, kondisi fisik, kelengkapan dan uji tracking." },
+  PENERIMAAN: { label: "Catatan penerimaan" },
+};
+
+const PHOTO_LABEL: Partial<Record<Stage, { label: string; required?: boolean; button: string }>> = {
+  VERIFIKASI_ROSIT: { label: "Foto", required: true, button: "Tambah foto" },
+  PEMERIKSAAN_OPTR: { label: "Bukti pemeriksaan", button: "Tambah lampiran" },
+  PERBAIKAN_VENDOR: { label: "Dokumen / foto perbaikan", button: "Tambah lampiran" },
+  QC_OPTR: { label: "Bukti QC", button: "Tambah lampiran" },
+  ROSIT_PASCA_QC: { label: "Foto / bukti pemeriksaan", required: true, button: "Tambah foto" },
+  PENERIMAAN: { label: "Bukti setelah terima", button: "Tambah lampiran" },
+};
+
+const TONE_BADGE = { ok: "ok", warn: "warn", bad: "bad", info: "info" } as const;
+
+export function StageForm(props: StageFormProps) {
+  const { caseId, stage, items, actions, draft, device } = props;
+  const router = useRouter();
+  const [pending, start] = useTransition();
+
+  const [checklist, setChecklist] = useState<ChecklistValue>(
+    () => draft?.checklist ?? Object.fromEntries(items.map((i) => [i.key, { checked: false, result: i.options[0].value }])),
+  );
+  const [notes, setNotes] = useState(draft?.notes ?? "");
+  const [data, setData] = useState<Record<string, unknown>>(
+    () =>
+      draft?.data ??
+      (stage === "PENGECEKAN_AWAL"
+        ? { pemanen: device.pemanen ?? "" }
+        : stage === "PERBAIKAN_VENDOR"
+          ? { hasil: "DAPAT" }
+          : stage === "PENERIMAAN"
+            ? { receivedBy: props.userName, receivedAt: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16) }
+            : {}),
+  );
+  const [attachments, setAttachments] = useState<AttachmentInput[]>(draft?.attachments ?? []);
+  const [baOpen, setBaOpen] = useState(false);
+
+  const set = (k: string, v: unknown) => setData((d) => ({ ...d, [k]: v }));
+  const payload = (): StepPayload => ({ checklist, notes, data, attachments });
+
+  const suggestion = useMemo(
+    () => (stage === "PERBAIKAN_VENDOR" ? suggestWarranty(data.damageCategory as string, device.warrantyStart ? new Date(device.warrantyStart) : null) : null),
+    [stage, data.damageCategory, device.warrantyStart],
+  );
+
+  function saveDraft() {
+    start(async () => {
+      const res = await saveDraftAction(caseId, payload());
+      if (res.ok) toast.success("Draf disimpan.");
+      else toast.error(res.error);
+    });
+  }
+
+  function submit(action: Action, label: string) {
+    if (!window.confirm(`${label}?\n\nSetelah dikirim, isian tahap ini dikunci dan tercatat di log aktivitas.`)) return;
+    start(async () => {
+      const res = await submitStepAction(caseId, action, payload());
+      if (res.ok) {
+        toast.success(`${props.caseNumber}: ${label} berhasil.`);
+        router.push(`/kasus/${caseId}`);
+        router.refresh();
+      } else toast.error(res.error, { duration: 8000 });
+    });
+  }
+
+  const notesCfg = NOTES_LABEL[stage];
+  const photoCfg = PHOTO_LABEL[stage];
+
+  const checklistBlock = items.length > 0 && (
+    <div className="divide-y divide-slate-100 rounded-md border border-slate-200">
+      {items.map((item) => {
+        const v = checklist[item.key] ?? { checked: false, result: item.options[0].value };
+        const tone = item.options.find((o) => o.value === v.result)?.tone ?? "info";
+        return (
+          <div key={item.key} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <label className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-blue-700"
+                checked={v.checked}
+                onChange={(e) => setChecklist((c) => ({ ...c, [item.key]: { ...v, checked: e.target.checked } }))}
+              />
+              <span>
+                {item.label}
+                {item.hint && <span className="block text-xs text-slate-500">{item.hint}</span>}
+              </span>
+            </label>
+            {v.checked ? (
+              <div className="flex items-center gap-2">
+                <Badge tone={TONE_BADGE[tone]}>{v.result}</Badge>
+                <Select
+                  aria-label={`Hasil ${item.label}`}
+                  className="w-auto py-1 text-xs"
+                  value={v.result}
+                  onChange={(e) => setChecklist((c) => ({ ...c, [item.key]: { ...v, result: e.target.value } }))}
+                >
+                  {item.options.map((o) => <option key={o.value}>{o.value}</option>)}
+                </Select>
+              </div>
+            ) : (
+              <Badge tone="info">Belum dicek</Badge>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const notesBlock = notesCfg && (
+    <div>
+      <Label required={notesCfg.required}>{notesCfg.label}</Label>
+      <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={notesCfg.placeholder} />
+    </div>
+  );
+
+  const photoBlock = photoCfg && (
+    <div>
+      <Label required={photoCfg.required}>{photoCfg.label}</Label>
+      <FileUploader caseId={caseId} value={attachments} onChange={setAttachments} buttonLabel={photoCfg.button} disabled={pending} />
+    </div>
+  );
+
+  const actionButtons = (filter?: (a: Action) => boolean) =>
+    actions
+      .filter((a) => !filter || filter(a.action))
+      .map((a) => (
+        <Button key={a.action} type="button" variant={a.tone} disabled={pending} onClick={() => submit(a.action, a.label)}>
+          {a.label}
+        </Button>
+      ));
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <Card>
+        <CardHeader title={MAIN_TITLE[stage] ?? "Isian tahap"} />
+        <div className="space-y-5 p-5">
+          {checklistBlock}
+
+          {stage === "PERBAIKAN_VENDOR" && (
+            <VendorFields data={data} set={set} suggestion={suggestion} />
+          )}
+
+          {stage === "PENERIMAAN" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label required>Diterima oleh</Label>
+                <Input value={String(data.receivedBy ?? "")} onChange={(e) => set("receivedBy", e.target.value)} />
+              </div>
+              <div>
+                <Label required>Waktu penerimaan</Label>
+                <Input type="datetime-local" value={String(data.receivedAt ?? "")} onChange={(e) => set("receivedAt", e.target.value)} />
+              </div>
+            </div>
+          )}
+
+          {notesBlock}
+          {photoBlock}
+
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            {stage === "PENGECEKAN_AWAL" ? (
+              <>
+                {actionButtons((a) => a === "RESOLVE_AT_ESTATE")}
+                <Button type="button" disabled={pending} onClick={() => setBaOpen(true)}>
+                  Belum teratasi → Buat Berita Acara
+                </Button>
+              </>
+            ) : (
+              <>
+                {actionButtons()}
+                <Button type="button" variant="ghost" disabled={pending} onClick={saveDraft}>
+                  Simpan draf
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <div className="space-y-5">{props.aside}</div>
+
+      {baOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-16" role="dialog" aria-modal>
+          <Card className="w-full max-w-3xl shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Berita Acara</h2>
+                <p className="text-xs text-slate-500">Lengkapi laporan gangguan perangkat untuk verifikasi ROSIT.</p>
+              </div>
+              <button className="rounded border border-slate-200 px-2 text-slate-500 hover:bg-slate-50" onClick={() => setBaOpen(false)} aria-label="Tutup">
+                ×
+              </button>
+            </div>
+            <div className="space-y-4 p-5">
+              <p className="text-sm font-semibold text-slate-900">Laporan kerusakan · {props.caseNumber}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><Label required>IMEI</Label><Input value={device.imei} disabled /></div>
+                <div><Label>No. aset</Label><Input value={device.assetNo ?? "-"} disabled /></div>
+                <div><Label required>Pemanen</Label><Input value={String(data.pemanen ?? "")} onChange={(e) => set("pemanen", e.target.value)} /></div>
+                <div><Label required>Estate</Label><Input value={device.estate} disabled /></div>
+              </div>
+              <div>
+                <Label required>Jenis Kerusakan</Label>
+                <Select value={String(data.damageType ?? "")} onChange={(e) => set("damageType", e.target.value)}>
+                  <option value="">Pilih jenis kerusakan</option>
+                  {DAMAGE_TYPES.map((t) => <option key={t}>{t}</option>)}
+                </Select>
+              </div>
+              <div>
+                <Label required>Kronologi</Label>
+                <Textarea value={String(data.chronology ?? "")} onChange={(e) => set("chronology", e.target.value)} placeholder="Waktu kejadian, gejala, dan langkah yang sudah dilakukan." />
+              </div>
+              <div>
+                <Label required>Foto</Label>
+                <FileUploader caseId={caseId} value={attachments} onChange={setAttachments} hint="JPG / PNG · Maks. 5 MB per foto · Foto dikompres otomatis." accept="image/jpeg,image/png" disabled={pending} />
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                <Button type="button" variant="secondary" disabled={pending} onClick={saveDraft}>Simpan draf</Button>
+                {actionButtons((a) => a === "SEND_TO_ROSIT")}
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MAIN_TITLE: Partial<Record<Stage, string>> = {
+  PENGECEKAN_AWAL: "Checklist pengecekan awal",
+  VERIFIKASI_ROSIT: "Pemeriksaan teknis awal",
+  PEMERIKSAAN_OPTR: "Pemeriksaan ulang OPTR",
+  PERBAIKAN_VENDOR: "Pekerjaan perbaikan",
+  QC_OPTR: "Pengujian pascaperbaikan",
+  ROSIT_PASCA_QC: "Checklist pemeriksaan pasca-QC",
+  PENERIMAAN: "Daftar pemeriksaan penerimaan",
+};
+
+function VendorFields({ data, set, suggestion }: { data: Record<string, unknown>; set: (k: string, v: unknown) => void; suggestion: "COVER" | "VOID" | "NO_WARRANTY" | null }) {
+  const ws = data.warrantyStatus as string | undefined;
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label required>Hasil perbaikan</Label>
+        <div className="flex gap-4 text-sm">
+          {[["DAPAT", "Dapat diperbaiki"], ["TIDAK_DAPAT", "Tidak dapat diperbaiki"]].map(([v, l]) => (
+            <label key={v} className="flex items-center gap-1.5">
+              <input type="radio" className="accent-blue-700" checked={data.hasil === v} onChange={() => set("hasil", v)} /> {l}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div>
+        <Label required>RCA / akar penyebab</Label>
+        <Textarea value={String(data.rca ?? "")} onChange={(e) => set("rca", e.target.value)} />
+      </div>
+      <div>
+        <Label required>Sparepart</Label>
+        <Input value={String(data.sparepart ?? "")} onChange={(e) => set("sparepart", e.target.value)} placeholder="mis. 1 port pengisian; 1 baterai (isi '-' bila tidak ada)" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label required>Kategori kerusakan</Label>
+          <Select value={String(data.damageCategory ?? "")} onChange={(e) => set("damageCategory", e.target.value)}>
+            <option value="">Pilih kategori</option>
+            {DAMAGE_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </Select>
+          <p className="mt-1 text-xs text-slate-500">Human Error = faktor user · Device Error = faktor perangkat.</p>
+        </div>
+        <div>
+          <Label required>Status warranty</Label>
+          <div className="flex flex-wrap gap-3 pt-1.5 text-sm">
+            {(Object.keys(WARRANTY_LABEL) as (keyof typeof WARRANTY_LABEL)[]).map((k) => (
+              <label key={k} className="flex items-center gap-1.5">
+                <input type="radio" className="accent-blue-700" checked={ws === k} onChange={() => set("warrantyStatus", k)} /> {WARRANTY_LABEL[k]}
+              </label>
+            ))}
+          </div>
+          {suggestion && (
+            <p className={cn("mt-1 text-xs", ws && ws !== suggestion ? "text-amber-700" : "text-slate-500")}>
+              Saran sistem: <b>{WARRANTY_LABEL[suggestion]}</b> (berdasarkan kategori & sisa garansi). Keputusan akhir tetap di vendor.
+            </p>
+          )}
+        </div>
+      </div>
+      {ws && ws !== "COVER" && (
+        <div>
+          <Label required>Biaya perbaikan / penggantian (Rp)</Label>
+          <Input type="number" min={0} value={String(data.repairCost ?? "")} onChange={(e) => set("repairCost", e.target.value)} />
+          <p className="mt-1 text-xs text-slate-500">Dibebankan ke estate pemilik perangkat.</p>
+        </div>
+      )}
+      <div>
+        <Label>IMEI unit pengganti (opsional)</Label>
+        <Input inputMode="numeric" maxLength={15} value={String(data.replacementImei ?? "")} onChange={(e) => set("replacementImei", e.target.value)} placeholder="Isi bila unit diganti baru oleh vendor" />
+        <p className="mt-1 text-xs text-slate-500">No. aset akan dipindah ke IMEI baru; garansi baru 1 tahun sejak tanggal penggantian.</p>
+      </div>
+    </div>
+  );
+}

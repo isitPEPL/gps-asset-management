@@ -1,0 +1,230 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { prisma } from "./db";
+import type { CurrentUser } from "./session";
+import { caseScope } from "./session";
+import { ROLE_LABEL } from "./roles";
+import { STAGE_LABEL, TRANSITIONS, WorkflowError, nextStage, type Action, type Stage } from "./workflow";
+import { validateStep, type StepPayload } from "./stage-forms";
+import { WARRANTY_LABEL } from "./checklists";
+
+type Tx = Prisma.TransactionClient;
+
+/** Nomor kasus GPS-{tahun}-{urut 3 digit}, urut global per tahun. */
+async function nextCaseNumber(tx: Tx, now: Date): Promise<{ number: string; year: number; seq: number }> {
+  const year = now.getFullYear();
+  const last = await tx.case.findFirst({ where: { year }, orderBy: { seq: "desc" }, select: { seq: true } });
+  const seq = (last?.seq ?? 0) + 1;
+  return { number: `GPS-${year}-${String(seq).padStart(3, "0")}`, year, seq };
+}
+
+function fmtDate(d: Date) {
+  return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+}
+
+/** Dipanggil saat Asisten Kebun menekan "Periksa IMEI" di Buat Laporan. */
+export async function startCase(user: CurrentUser, imei: string): Promise<{ caseId: string }> {
+  if (user.role !== "ASISTEN_KEBUN" || !user.estate) throw new WorkflowError("Hanya Asisten Kebun yang dapat membuat laporan.");
+  const device = await prisma.device.findUnique({ where: { imei: imei.trim() } });
+  if (!device) throw new WorkflowError("IMEI tidak ditemukan di Database GPS.");
+  if (device.userEstateId !== user.estate.id && device.ownerEstateId !== user.estate.id) {
+    throw new WorkflowError(`Perangkat ini tidak terdaftar di estate ${user.estate.code}.`);
+  }
+  const open = await prisma.case.findFirst({
+    where: { deviceId: device.id, stage: { notIn: ["SELESAI", "SELESAI_DI_ESTATE"] } },
+    select: { id: true, number: true },
+  });
+  if (open) return { caseId: open.id }; // lanjutkan kasus/draf yang sudah ada
+
+  const estate = user.estate;
+  const created = await prisma.$transaction(async (tx) => {
+    const n = await nextCaseNumber(tx, new Date());
+    const c = await tx.case.create({
+      data: {
+        ...n,
+        deviceId: device.id,
+        estateId: estate.id,
+        regionId: estate.region.id,
+        reporterId: user.id,
+        pemanen: device.pemanen,
+      },
+    });
+    await tx.activityLog.create({
+      data: { caseId: c.id, actorId: user.id, role: user.role, stage: "PENGECEKAN_AWAL", description: `Draf ${c.number} dibuat untuk IMEI ${device.imei}.` },
+    });
+    return c;
+  });
+  return { caseId: created.id };
+}
+
+/** Ambil kasus jika user berhak melihatnya. */
+export async function getCaseForUser(user: CurrentUser, caseId: string) {
+  return prisma.case.findFirst({
+    where: { AND: [{ id: caseId }, caseScope(user)] },
+    include: {
+      device: { include: { vendor: true, ownerEstate: true } },
+      replacementDevice: true,
+      estate: true,
+      region: true,
+      reporter: true,
+      steps: { include: { actor: true, attachments: true }, orderBy: { submittedAt: "asc" } },
+      logs: { include: { actor: true }, orderBy: { createdAt: "asc" } },
+      attachments: { orderBy: { createdAt: "asc" } },
+    },
+  });
+}
+export type CaseDetail = NonNullable<Awaited<ReturnType<typeof getCaseForUser>>>;
+
+/** Pastikan user adalah pemegang tahap aktif (role + wilayah). */
+async function loadOwnedCase(user: CurrentUser, caseId: string) {
+  const c = await getCaseForUser(user, caseId);
+  if (!c) throw new WorkflowError("Kasus tidak ditemukan atau bukan wilayah Anda.");
+  return c;
+}
+
+export async function saveDraft(user: CurrentUser, caseId: string, payload: StepPayload) {
+  const c = await loadOwnedCase(user, caseId);
+  const stage = c.stage as Stage;
+  if (TRANSITIONS[stage] === undefined) throw new WorkflowError("Kasus sudah selesai.");
+  nextStageOwnerCheck(stage, user);
+  await prisma.case.update({ where: { id: c.id }, data: { draftData: payload as unknown as Prisma.InputJsonValue } });
+}
+
+function nextStageOwnerCheck(stage: Stage, user: CurrentUser) {
+  const actions = Object.keys(TRANSITIONS[stage] ?? {}) as Action[];
+  if (actions.length === 0) throw new WorkflowError("Kasus sudah selesai.");
+  nextStage(stage, actions[0], user.role); // melempar bila role bukan pemilik tahap
+}
+
+/**
+ * Submit isian tahap aktif dan pindahkan kasus ke tahap berikutnya.
+ * Semua efek samping (status perangkat, riwayat, penggantian IMEI, lampiran, log) terjadi di sini dalam 1 transaksi.
+ */
+export async function submitStep(user: CurrentUser, caseId: string, action: Action, payload: StepPayload): Promise<{ stage: Stage }> {
+  const c = await loadOwnedCase(user, caseId);
+  const stage = c.stage as Stage;
+  const to = nextStage(stage, action, user.role);
+
+  const errors = validateStep(stage, action, payload, 0);
+  if (errors.length) throw new WorkflowError(errors.join(" "));
+
+  for (const a of payload.attachments) {
+    if (!a.path.startsWith(`cases/${c.id}/`)) throw new WorkflowError("Lampiran tidak valid.");
+  }
+
+  const now = new Date();
+  const label = TRANSITIONS[stage]![action]!.label;
+
+  await prisma.$transaction(async (tx) => {
+    const step = await tx.caseStep.create({
+      data: {
+        caseId: c.id,
+        stage,
+        actorId: user.id,
+        action,
+        checklist: payload.checklist as Prisma.InputJsonValue,
+        notes: payload.notes || null,
+        data: payload.data as Prisma.InputJsonValue,
+      },
+    });
+    if (payload.attachments.length) {
+      await tx.attachment.createMany({
+        data: payload.attachments.map((a) => ({ ...a, caseId: c.id, stepId: step.id, uploadedById: user.id })),
+      });
+    }
+
+    const caseUpdate: Prisma.CaseUpdateInput = { stage: to, draftData: Prisma.DbNull };
+    let description = `${STAGE_LABEL[stage]}: ${label}.`;
+    const deviceEvent = (deviceId: string, text: string) =>
+      tx.deviceEvent.create({ data: { deviceId, caseId: c.id, occurredAt: now, description: text } });
+
+    switch (action) {
+      case "RESOLVE_AT_ESTATE":
+        caseUpdate.isDraft = false;
+        caseUpdate.closedAt = now;
+        description = `Masalah teratasi di estate saat pengecekan awal. Kasus ditutup.`;
+        await deviceEvent(c.deviceId, `${c.number}: gangguan teratasi di estate (pengecekan awal).`);
+        break;
+      case "SEND_TO_ROSIT":
+        caseUpdate.isDraft = false;
+        caseUpdate.pemanen = String(payload.data.pemanen);
+        caseUpdate.damageType = String(payload.data.damageType);
+        caseUpdate.chronology = String(payload.data.chronology);
+        caseUpdate.reportedAt = now;
+        description = `Berita Acara dikirim ke ROSIT. Kerusakan: ${payload.data.damageType}.`;
+        await tx.device.update({ where: { id: c.deviceId }, data: { status: "REPAIR" } });
+        await deviceEvent(c.deviceId, `Laporan ${c.number} dibuat · Aktif → Repair.`);
+        break;
+      case "SEND_TO_VENDOR":
+        await deviceEvent(c.deviceId, `OPTR: pemeriksaan ulang, dikirim ke vendor.`);
+        break;
+      case "SEND_TO_OPTR":
+        if (stage === "PERBAIKAN_VENDOR") {
+          const ws = payload.data.warrantyStatus as keyof typeof WARRANTY_LABEL;
+          caseUpdate.damageCategory = String(payload.data.damageCategory);
+          caseUpdate.warrantyStatus = ws;
+          caseUpdate.repairCost = ws === "COVER" ? null : Math.round(Number(payload.data.repairCost));
+          // Model "GPS Kembali": biaya dibebankan ke estate pemilik.
+          caseUpdate.costEstateId = ws === "COVER" ? null : c.device.ownerEstateId;
+          description = `Perbaikan vendor selesai · ${WARRANTY_LABEL[ws]}. RCA: ${payload.data.rca}`;
+
+          const replImei = typeof payload.data.replacementImei === "string" ? payload.data.replacementImei.trim() : "";
+          if (replImei && !c.replacementDeviceId) {
+            const exists = await tx.device.findUnique({ where: { imei: replImei } });
+            if (exists) throw new WorkflowError(`IMEI pengganti ${replImei} sudah terdaftar.`);
+            const assetNo = c.device.assetNo;
+            await tx.device.update({ where: { id: c.deviceId }, data: { assetNo: null, status: "DIGANTI_MENUNGGU" } });
+            const repl = await tx.device.create({
+              data: {
+                imei: replImei,
+                assetNo,
+                status: "REPAIR",
+                ownerEstateId: c.device.ownerEstateId,
+                userEstateId: c.device.userEstateId,
+                pemanen: c.device.pemanen,
+                vendorId: c.device.vendorId,
+                // Unit baru: garansi 1 tahun baru sejak tanggal penggantian.
+                warrantyStart: now,
+                replacesId: c.deviceId,
+              },
+            });
+            caseUpdate.replacementDevice = { connect: { id: repl.id } };
+            await deviceEvent(c.deviceId, `Diganti vendor dengan IMEI ${replImei}. No. aset ${assetNo ?? "-"} dipindah. Status menunggu keputusan OPTR.`);
+            await deviceEvent(repl.id, `Unit pengganti untuk ${c.device.imei} (${c.number}). Garansi mulai ${fmtDate(now)}.`);
+            description += ` Unit diganti dengan IMEI ${replImei}.`;
+          } else {
+            await deviceEvent(c.deviceId, `Vendor: ${String(payload.data.damageCategory).replace("_", " ")} / ${WARRANTY_LABEL[ws]}. ${payload.data.rca}`);
+          }
+        }
+        break;
+      case "QC_PASS":
+        await deviceEvent(c.replacementDeviceId ?? c.deviceId, `QC OPTR lolos.`);
+        break;
+      case "QC_FAIL":
+        description = `QC tidak lolos, dikembalikan ke vendor. ${payload.notes}`;
+        break;
+      case "CLOSE": {
+        const activeId = c.replacementDeviceId ?? c.deviceId;
+        caseUpdate.closedAt = now;
+        await tx.device.update({
+          where: { id: activeId },
+          data: { status: "AKTIF", ...(c.replacementDeviceId ? { installDate: now } : {}) },
+        });
+        await deviceEvent(activeId, `${c.number} ditutup · Repair → Aktif. Diterima ${payload.data.receivedBy}.`);
+        description = `Unit diterima ${payload.data.receivedBy} dan kasus ditutup.`;
+        break;
+      }
+    }
+
+    await tx.case.update({ where: { id: c.id }, data: caseUpdate });
+    await tx.activityLog.create({
+      data: { caseId: c.id, actorId: user.id, role: user.role, stage, description: `${description}${payload.notes && action !== "QC_FAIL" ? ` Catatan: ${payload.notes}` : ""}` },
+    });
+  });
+
+  return { stage: to };
+}
+
+export function roleName(role: string) {
+  return ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role;
+}

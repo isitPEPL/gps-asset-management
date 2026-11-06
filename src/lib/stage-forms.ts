@@ -1,0 +1,86 @@
+/**
+ * Validasi isian tiap tahap (dipakai di server saat submit).
+ * Struktur payload sama untuk semua tahap: checklist + notes + data (field khusus tahap) + attachments.
+ */
+import { z } from "zod";
+import { CHECKLISTS } from "./checklists";
+import type { Action, Stage } from "./workflow";
+
+export const attachmentInput = z.object({
+  path: z.string().min(1),
+  name: z.string().min(1),
+  mime: z.string().min(1),
+  size: z.number().int().nonnegative(),
+});
+export type AttachmentInput = z.infer<typeof attachmentInput>;
+
+export const stepPayload = z.object({
+  checklist: z.record(z.object({ checked: z.boolean(), result: z.string() })).default({}),
+  notes: z.string().trim().default(""),
+  data: z.record(z.any()).default({}),
+  attachments: z.array(attachmentInput).default([]),
+});
+export type StepPayload = z.infer<typeof stepPayload>;
+
+const req = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+
+/** Mengembalikan daftar pesan error (kosong = valid). */
+export function validateStep(stage: Stage, action: Action, p: StepPayload, existingPhotoCount: number): string[] {
+  const errors: string[] = [];
+  const items = CHECKLISTS[stage] ?? [];
+  const photos = existingPhotoCount + p.attachments.length;
+
+  const checklistComplete = items.every((i) => p.checklist[i.key]?.checked && req(p.checklist[i.key]?.result));
+  const requireChecklist = () => {
+    if (!checklistComplete) errors.push("Lengkapi semua item checklist.");
+  };
+
+  switch (stage) {
+    case "PENGECEKAN_AWAL":
+      if (action === "SEND_TO_ROSIT") {
+        if (!req(p.data.pemanen)) errors.push("Pemanen wajib diisi.");
+        if (!req(p.data.damageType)) errors.push("Jenis kerusakan wajib diisi.");
+        if (!req(p.data.chronology)) errors.push("Kronologi wajib diisi.");
+        if (photos < 1) errors.push("Lampirkan minimal 1 foto.");
+      }
+      break;
+    case "VERIFIKASI_ROSIT":
+      requireChecklist();
+      if (action === "SEND_TO_OPTR" && photos < 1) errors.push("Lampirkan minimal 1 foto.");
+      break;
+    case "PEMERIKSAAN_OPTR":
+      requireChecklist();
+      if (!req(p.notes)) errors.push("Temuan teknis wajib diisi.");
+      break;
+    case "PERBAIKAN_VENDOR": {
+      requireChecklist();
+      if (!req(p.data.rca)) errors.push("RCA / akar penyebab wajib diisi.");
+      if (!req(p.data.sparepart)) errors.push("Sparepart wajib diisi (isi '-' bila tidak ada).");
+      if (!req(p.data.damageCategory)) errors.push("Kategori kerusakan wajib dipilih.");
+      if (!["COVER", "VOID", "NO_WARRANTY"].includes(p.data.warrantyStatus)) errors.push("Status warranty wajib dipilih.");
+      if (p.data.warrantyStatus && p.data.warrantyStatus !== "COVER") {
+        const cost = Number(p.data.repairCost);
+        if (!Number.isFinite(cost) || cost < 0) errors.push("Biaya perbaikan/penggantian wajib diisi untuk Void / No Warranty.");
+      }
+      if (req(p.data.replacementImei) && !/^\d{15}$/.test(String(p.data.replacementImei).trim())) {
+        errors.push("IMEI pengganti harus 15 digit.");
+      }
+      break;
+    }
+    case "QC_OPTR":
+      if (action === "QC_PASS") requireChecklist();
+      if (!req(p.notes)) errors.push("Catatan QC wajib diisi.");
+      break;
+    case "ROSIT_PASCA_QC":
+      if (action === "POSTQC_PASS") requireChecklist();
+      if (!req(p.notes)) errors.push("Catatan pemeriksaan wajib diisi.");
+      if (photos < 1) errors.push("Lampirkan minimal 1 foto / bukti pemeriksaan.");
+      break;
+    case "PENERIMAAN":
+      requireChecklist();
+      if (!req(p.data.receivedBy)) errors.push("Nama penerima wajib diisi.");
+      if (!req(p.data.receivedAt)) errors.push("Waktu penerimaan wajib diisi.");
+      break;
+  }
+  return errors;
+}

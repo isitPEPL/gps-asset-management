@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OPTR · GPS Worker Tracker Maintenance
 
-## Getting Started
+Prototipe web app untuk alur pemeliharaan GPS pekerja kebun: pelaporan oleh Asisten Kebun, verifikasi ROSIT/REGMIS, pemeriksaan OPTR, perbaikan Vendor (CAVEO), QC, dan penerimaan kembali di estate.
 
-First, run the development server:
+> **Status:** prototipe untuk memberi gambaran. Data di seed adalah **data dummy**, bukan data operasional perusahaan.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+| Lapisan | Teknologi | Catatan portabilitas |
+|---|---|---|
+| Frontend + backend | Next.js 15 (App Router, Server Actions), TypeScript, Tailwind CSS | Bisa di-host di mana saja yang menjalankan Node.js |
+| Database | PostgreSQL (Supabase, region Singapore) via Prisma | Ganti `provider` di `prisma/schema.prisma` untuk MySQL / SQL Server |
+| Login | Better Auth (email + password, tabel user di database sendiri) | Tidak terikat ke Supabase Auth |
+| File foto / PDF | Supabase Storage (bucket privat, upload langsung dari browser) | Hanya `src/lib/storage.ts` yang perlu diganti untuk S3 / R2 / MinIO |
+| Hosting | Vercel (Hobby) | |
+
+## Struktur kode penting
+
+```
+prisma/schema.prisma      Skema database (lihat komentar tiap model)
+prisma/seed.ts            Data dummy: region, estate, 100 GPS + 10 backup, akun demo, 10 kasus contoh
+src/lib/workflow.ts       State machine alur kasus — satu-satunya sumber aturan tahap & transisi
+src/lib/checklists.ts     Item checklist tiap tahap + daftar jenis/kategori kerusakan
+src/lib/warranty.ts       Aturan garansi (1 tahun) & saran status warranty
+src/lib/case-service.ts   Membuat kasus, simpan draf, submit tahap (semua efek samping dalam 1 transaksi)
+src/lib/session.ts        User aktif + cakupan data per role (estate / region / semua / vendor)
+src/app/(app)/            Halaman: dashboard, daftar kasus, detail, form tahap, buat laporan
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Alur kasus
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+Pengecekan Awal (Asisten) ─ Masalah teratasi ─▶ Selesai di Estate
+        │ Berita Acara → Kirim ke ROSIT
+        ▼
+Verifikasi ROSIT ─ Kirim ke kebun ─▶ Penerimaan & Close (Asisten) ─▶ Selesai
+        │ Kirim ke OPTR                       ▲
+        ▼                                     │
+Pemeriksaan OPTR ─ Balikkan ke ROSIT          │
+        │ Kirim ke Vendor                     │
+        ▼                                     │
+Perbaikan Vendor ─▶ QC OPTR ─ Tidak lolos ─▶ Vendor
+                      │ Lolos                 │
+                      ▼                       │
+               ROSIT Pasca-QC ─ Lolos ────────┘   (Tidak lolos → QC OPTR)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Setiap submit tahap mengunci isian, mencatat log aktivitas, dan memperbarui riwayat perangkat.
 
-## Learn More
+## Cakupan data per role
 
-To learn more about Next.js, take a look at the following resources:
+| Role | Melihat | Bertindak di tahap |
+|---|---|---|
+| Asisten Kebun | Kasus di estatenya (1 estate) | Pengecekan Awal, Penerimaan & Close |
+| ROSIT / REGMIS | Kasus di region-regionnya (1 ROSIT bisa banyak region, 1 region = 1 ROSIT) | Verifikasi ROSIT, ROSIT Pasca-QC |
+| OPTR | Semua | Pemeriksaan OPTR, QC OPTR |
+| Vendor (CAVEO) | Kasus yang pernah diteruskan ke vendor | Perbaikan Vendor |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Menjalankan lokal
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm install
+cp .env.example .env        # isi kredensial Supabase
+npm run db:migrate          # buat tabel
+npm run db:seed             # isi data dummy
+npm run dev                 # http://localhost:3000
+```
 
-## Deploy on Vercel
+Buat bucket **privat** bernama `lampiran` di Supabase → Storage.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Akun demo (password `demo12345`): `asisten.sbne@demo.local`, `rosit@demo.local` (JAMBI 1 + JAMBI 2), `regmis@demo.local` (RIAU 1), `optr@demo.local`, `vendor@demo.local`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy ke Vercel
+
+1. Import repo ini di Vercel.
+2. Isi semua variabel dari `.env.example` di Project → Settings → Environment Variables (`BETTER_AUTH_URL` = URL Vercel).
+3. Jalankan migrasi ke database produksi dari lokal: `npm run db:deploy` lalu `npm run db:seed`.
+
+## Fase pengerjaan
+
+- **Fase 1**: login & role, master data + seed, alur kasus lengkap, upload foto, dashboard per role, daftar & detail kasus.
+- **Fase 2**: Database GPS & riwayat IMEI, Stok Backup (kirim / catat kembali), keputusan IMEI lama (Backup / Afkir / Hilang), kelola user & import CSV.
+- **Fase 3**: Dashboard Monitoring (grafik), PDF & export Excel, notifikasi dalam aplikasi, popup Detail Laporan.
+
+Keputusan desain dan pertanyaan terbuka: lihat [docs/keputusan.md](docs/keputusan.md).

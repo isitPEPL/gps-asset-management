@@ -1,0 +1,340 @@
+// Skema database GPS Worker Tracker Maintenance.
+// Postgres standar via Prisma: bisa dipindah ke MySQL / SQL Server dengan mengganti `provider`
+// (enum perlu disesuaikan untuk SQL Server).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────── Auth (tabel milik Better Auth) ───────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  /// ASISTEN_KEBUN | ROSIT | OPTR | VENDOR (lihat src/lib/roles.ts)
+  role          String    @default("ASISTEN_KEBUN")
+  /// Label jabatan untuk role ROSIT: "ROSIT" atau "REGMIS"
+  jabatan       String?
+  vendorId      String?
+  vendor        Vendor?   @relation(fields: [vendorId], references: [id])
+
+  sessions      Session[]
+  accounts      Account[]
+  estate        Estate?   @relation("EstateAsisten")
+  regions       Region[]  @relation("RegionRosit")
+  reportedCases Case[]    @relation("CaseReporter")
+  steps         CaseStep[]
+  logs          ActivityLog[]
+  attachments   Attachment[]
+  notifications Notification[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ─────────────────────────── Master data ───────────────────────────
+
+/// Region, mis. JAMBI 1. Satu region dipegang tepat satu ROSIT/REGMIS; satu ROSIT bisa banyak region.
+model Region {
+  id       String   @id @default(cuid())
+  code     String   @unique
+  name     String
+  rositId  String?
+  rosit    User?    @relation("RegionRosit", fields: [rositId], references: [id])
+  estates  Estate[]
+  cases    Case[]
+  backups  Device[] @relation("BackupRegion")
+}
+
+/// Estate, mis. SBNE. Satu estate punya tepat satu Asisten Kebun.
+model Estate {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  regionId      String
+  region        Region   @relation(fields: [regionId], references: [id])
+  asistenId     String?  @unique
+  asisten       User?    @relation("EstateAsisten", fields: [asistenId], references: [id])
+  ownedDevices  Device[] @relation("OwnerEstate")
+  usedDevices   Device[] @relation("UserEstate")
+  cases         Case[]
+  backupLoans   BackupLoan[]
+}
+
+model Vendor {
+  id      String   @id @default(cuid())
+  name    String   @unique
+  users   User[]
+  devices Device[]
+}
+
+// ─────────────────────────── Perangkat GPS ───────────────────────────
+
+enum DeviceStatus {
+  AKTIF
+  REPAIR
+  BACKUP
+  HILANG
+  /// IMEI lama yang digantikan vendor; OPTR memutuskan nasibnya kemudian
+  DIGANTI_MENUNGGU
+  AFKIR
+}
+
+enum DeviceKind {
+  OPERASIONAL
+  BACKUP
+}
+
+model Device {
+  id             String       @id @default(cuid())
+  imei           String       @unique
+  /// No. aset (mis. GPS-SBNE-014). Pindah ke IMEI baru saat unit diganti, jadi IMEI lama = null.
+  assetNo        String?      @unique
+  kind           DeviceKind   @default(OPERASIONAL)
+  status         DeviceStatus @default(AKTIF)
+  /// Kode stok backup, mis. BCK-ROS-001 (hanya untuk kind = BACKUP)
+  backupCode     String?      @unique
+  backupRegionId String?
+  backupRegion   Region?      @relation("BackupRegion", fields: [backupRegionId], references: [id])
+
+  /// Estate pemilik vs estate pengguna — dipisah agar model "GPS Beredar" bisa didukung nanti.
+  ownerEstateId  String?
+  ownerEstate    Estate?      @relation("OwnerEstate", fields: [ownerEstateId], references: [id])
+  userEstateId   String?
+  userEstate     Estate?      @relation("UserEstate", fields: [userEstateId], references: [id])
+  pemanen        String?
+
+  vendorId       String?
+  vendor         Vendor?      @relation(fields: [vendorId], references: [id])
+  installDate    DateTime?
+  /// Tanggal mulai garansi = tanggal beli / penggantian. Garansi berakhir 1 tahun setelahnya.
+  warrantyStart  DateTime?
+
+  /// Untuk unit pengganti: IMEI yang digantikan
+  replacesId     String?      @unique
+  replaces       Device?      @relation("Replacement", fields: [replacesId], references: [id])
+  replacedBy     Device?      @relation("Replacement")
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  cases          Case[]       @relation("CaseDevice")
+  replacementFor Case[]       @relation("CaseReplacement")
+  events         DeviceEvent[]
+  loans          BackupLoan[]
+}
+
+/// Riwayat perangkat (ditampilkan di Database GPS → Riwayat perangkat)
+model DeviceEvent {
+  id          String   @id @default(cuid())
+  deviceId    String
+  device      Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  caseId      String?
+  case        Case?    @relation(fields: [caseId], references: [id])
+  occurredAt  DateTime @default(now())
+  description String
+}
+
+/// Peminjaman unit backup ke estate (Fase 2)
+model BackupLoan {
+  id         String    @id @default(cuid())
+  deviceId   String
+  device     Device    @relation(fields: [deviceId], references: [id])
+  estateId   String
+  estate     Estate    @relation(fields: [estateId], references: [id])
+  caseId     String?
+  case       Case?     @relation(fields: [caseId], references: [id])
+  reference  String?
+  sentAt     DateTime  @default(now())
+  returnedAt DateTime?
+}
+
+// ─────────────────────────── Kasus / laporan ───────────────────────────
+
+/// Tahap kasus. Transisi yang sah didefinisikan di src/lib/workflow.ts.
+enum CaseStage {
+  PENGECEKAN_AWAL
+  VERIFIKASI_ROSIT
+  PEMERIKSAAN_OPTR
+  PERBAIKAN_VENDOR
+  QC_OPTR
+  ROSIT_PASCA_QC
+  PENERIMAAN
+  SELESAI
+  SELESAI_DI_ESTATE
+}
+
+enum WarrantyStatus {
+  COVER
+  VOID
+  NO_WARRANTY
+}
+
+model Case {
+  id                  String          @id @default(cuid())
+  /// GPS-{tahun}-{urut 3 digit}
+  number              String          @unique
+  year                Int
+  seq                 Int
+  stage               CaseStage       @default(PENGECEKAN_AWAL)
+
+  deviceId            String
+  device              Device          @relation("CaseDevice", fields: [deviceId], references: [id])
+  replacementDeviceId String?
+  replacementDevice   Device?         @relation("CaseReplacement", fields: [replacementDeviceId], references: [id])
+  estateId            String
+  estate              Estate          @relation(fields: [estateId], references: [id])
+  regionId            String
+  region              Region          @relation(fields: [regionId], references: [id])
+  reporterId          String
+  reporter            User            @relation("CaseReporter", fields: [reporterId], references: [id])
+
+  pemanen             String?
+  damageType          String?
+  chronology          String?
+  reportedAt          DateTime        @default(now())
+  /// Kasus baru dibuat tapi berita acara belum dikirim ke ROSIT
+  isDraft             Boolean         @default(true)
+  /// Isian form tahap aktif yang disimpan sebagai draf ("Simpan draf")
+  draftData           Json?
+
+  // Hasil vendor (denormalisasi untuk dashboard)
+  damageCategory      String?
+  warrantyStatus      WarrantyStatus?
+  repairCost          Int?
+  costEstateId        String?
+
+  closedAt            DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  steps               CaseStep[]
+  logs                ActivityLog[]
+  attachments         Attachment[]
+  deviceEvents        DeviceEvent[]
+  backupLoans         BackupLoan[]
+  notifications       Notification[]
+
+  @@unique([year, seq])
+  @@index([stage])
+  @@index([estateId])
+  @@index([regionId])
+}
+
+/// Isian satu tahap. Satu tahap bisa terisi berkali-kali bila kasus bolak-balik (mis. QC tidak lolos).
+model CaseStep {
+  id          String     @id @default(cuid())
+  caseId      String
+  case        Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  stage       CaseStage
+  actorId     String
+  actor       User       @relation(fields: [actorId], references: [id])
+  /// { [itemKey]: { checked: boolean, result: string } }
+  checklist   Json?
+  notes       String?
+  /// Field tambahan per tahap (lihat src/lib/stage-forms.ts)
+  data        Json?
+  /// Aksi yang dipilih saat submit, mis. SEND_TO_OPTR
+  action      String
+  submittedAt DateTime   @default(now())
+  attachments Attachment[]
+
+  @@index([caseId, stage])
+}
+
+model ActivityLog {
+  id          String     @id @default(cuid())
+  caseId      String
+  case        Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actorId     String
+  actor       User       @relation(fields: [actorId], references: [id])
+  role        String
+  stage       CaseStage
+  description String
+  createdAt   DateTime   @default(now())
+
+  @@index([caseId])
+}
+
+model Attachment {
+  id           String    @id @default(cuid())
+  caseId       String
+  case         Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  stepId       String?
+  step         CaseStep? @relation(fields: [stepId], references: [id])
+  /// Path objek di storage (bucket privat)
+  path         String
+  name         String
+  mime         String
+  size         Int
+  uploadedById String
+  uploadedBy   User      @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime  @default(now())
+}
+
+/// Notifikasi di dalam aplikasi (Fase 3)
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caseId    String?
+  case      Case?     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
