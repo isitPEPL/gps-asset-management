@@ -9,6 +9,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Input, PageHeader, Select,
 import { DeviceStatusBadge } from "@/components/device-badges";
 import { DeviceTools } from "./device-tools";
 import { DecisionButtons } from "./decision-buttons";
+import { DeviceSelectionProvider, PanelNav, RiwayatCell, ScrollToPanelOnChange, SelectableRow } from "./device-selection";
 
 export default async function DatabaseGpsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
@@ -73,8 +74,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
         {isOptr && <DeviceTools regions={options.regions} estates={options.estates} />}
       </Card>
 
-      <Card className="mb-5">
-        <CardHeader title="Daftar perangkat" right={<span className="text-xs text-slate-500">{list.total} perangkat</span>} />
+      <DeviceSelectionProvider>
+      <Card className="mb-5 scroll-mt-4" id="daftar-perangkat">
+        <CardHeader title="Daftar perangkat" subtitle="Klik baris untuk melihat riwayat perangkat" right={<span className="text-xs text-slate-500">{list.total} perangkat</span>} />
         {list.rows.length === 0 ? (
           <EmptyState>Tidak ada perangkat yang cocok.</EmptyState>
         ) : (
@@ -96,7 +98,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                   const left = warrantyDaysLeft(d.warrantyStart);
                   const moved = d.ownerEstateId && d.userEstateId && d.ownerEstateId !== d.userEstateId;
                   return (
-                    <tr key={d.id} className={cn("border-b border-slate-100 last:border-0", f.imei === d.imei && "bg-blue-50/70")}>
+                    <SelectableRow key={d.id} imei={d.imei} href={qs({ imei: d.imei })} selected={f.imei === d.imei}>
                       <td className="px-4 py-2.5">
                         <p className="font-medium text-slate-900">{d.imei}</p>
                         <p className="text-xs text-slate-500">{d.assetNo ?? d.backupCode ?? "-"}</p>
@@ -110,9 +112,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                       <td className="px-4 py-2.5">{left === null ? "-" : left > 0 ? <span className="text-slate-700">Warranty · {left} hr</span> : <span className="text-red-700">Habis</span>}</td>
                       <td className="px-4 py-2.5"><DeviceStatusBadge status={d.status} /></td>
                       <td className="px-4 py-2.5 text-right">
-                        <Link href={`${qs({ imei: d.imei })}#riwayat`} scroll={false} className="font-medium text-blue-700 hover:underline">Lihat riwayat</Link>
+                        <RiwayatCell imei={d.imei} selected={f.imei === d.imei} />
                       </td>
-                    </tr>
+                    </SelectableRow>
                   );
                 })}
               </tbody>
@@ -129,7 +131,10 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
       </Card>
 
       {f.imei && (
-        <div id="riwayat" className="grid gap-5 lg:grid-cols-[320px_1fr]">
+        <section id="riwayat" className="scroll-mt-4">
+        <ScrollToPanelOnChange imei={f.imei} />
+        <PanelNav closeHref={qs({ imei: undefined })} />
+        <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
           {!selected ? (
             <Card className="p-5 text-sm text-slate-500 lg:col-span-2">IMEI {f.imei} tidak ditemukan atau di luar cakupan Anda.</Card>
           ) : (
@@ -193,7 +198,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
             </>
           )}
         </div>
+        </section>
       )}
+      </DeviceSelectionProvider>
     </>
   );
 }
