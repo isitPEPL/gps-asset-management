@@ -105,7 +105,7 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
   const stage = c.stage as Stage;
   const to = nextStage(stage, action, user.role);
 
-  const errors = validateStep(stage, action, payload, 0);
+  const errors = validateStep(stage, action, payload, { existingPhotos: 0, hasReplacement: !!c.replacementDeviceId });
   if (errors.length) throw new WorkflowError(errors.join(" "));
 
   for (const a of payload.attachments) {
@@ -212,6 +212,13 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
         });
         await deviceEvent(activeId, `${c.number} ditutup · Repair → Aktif. Diterima ${payload.data.receivedBy}.`);
         description = `Unit diterima ${payload.data.receivedBy} dan kasus ditutup.`;
+        // Backup ROSIT yang dipinjamkan untuk kasus ini otomatis kembali ke stok.
+        const loans = await tx.backupLoan.findMany({ where: { caseId: c.id, returnedAt: null }, include: { device: true } });
+        for (const loan of loans) {
+          await tx.backupLoan.update({ where: { id: loan.id }, data: { returnedAt: now } });
+          await deviceEvent(loan.deviceId, `Kembali ke stok ROSIT setelah ${c.number} ditutup.`);
+          description += ` Backup ${loan.device.backupCode ?? loan.device.imei} dikembalikan ke ROSIT.`;
+        }
         break;
       }
     }

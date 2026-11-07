@@ -11,6 +11,7 @@ const ITEMS: { href: string; label: string; roles?: Role[] }[] = [
   { href: "/kasus/baru", label: "Buat Laporan", roles: ["ASISTEN_KEBUN"] },
   { href: "/stok-backup", label: "Stok Backup", roles: ["ASISTEN_KEBUN", "ROSIT", "OPTR"] },
   { href: "/database-gps", label: "Database GPS" },
+  { href: "/pengguna", label: "Kelola User", roles: ["OPTR"] },
 ];
 
 export function SidebarNav({ role, horizontal }: { role: Role; horizontal?: boolean }) {

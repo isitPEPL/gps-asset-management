@@ -122,7 +122,7 @@ async function main() {
 
   // Kasus contoh di berbagai tahap (dijalankan lewat state machine agar konsisten)
   let seq = 0;
-  async function seedCase(estateCode: string, imeiSerial: number, damageType: string, reported: string, actions: Action[], extra: Partial<Prisma.CaseUncheckedCreateInput> = {}) {
+  async function seedCase(estateCode: string, imeiSerial: number, damageType: string, reported: string, actions: Action[], opts: { backup?: string } = {}) {
     seq++;
     const est = estates[estateCode];
     const imei = `861234567890${String(imeiSerial).padStart(3, "0")}`;
@@ -135,12 +135,14 @@ async function main() {
     };
 
     let stage: Stage = "PENGECEKAN_AWAL";
+    let replacementId: string | null = null;
+    const replImei = `8612345678990${String(seq).padStart(2, "0")}`;
     let t = d(reported);
     const c = await prisma.case.create({
       data: {
         number: `GPS-2026-${String(seq).padStart(3, "0")}`, year: 2026, seq,
         deviceId, estateId: est.id, regionId: est.regionId, reporterId: est.asistenId,
-        pemanen: dev.pemanen, reportedAt: t, createdAt: t, isDraft: actions.length === 0, ...extra,
+        pemanen: dev.pemanen, reportedAt: t, createdAt: t, isDraft: actions.length === 0,
       },
     });
     await prisma.activityLog.create({ data: { caseId: c.id, actorId: est.asistenId, role: "ASISTEN_KEBUN", stage, createdAt: t, description: `Draf ${c.number} dibuat untuk IMEI ${imei}.` } });
@@ -150,7 +152,7 @@ async function main() {
       const tr: { to: Stage; label: string } = TRANSITIONS[stage]![action]!;
       const data: Record<string, unknown> =
         stage === "PENGECEKAN_AWAL" ? { pemanen: dev.pemanen, damageType, chronology: `Perangkat dilaporkan: ${damageType.toLowerCase()}. Restart, pemeriksaan baterai, sinyal, SIM dan lampu sudah dilakukan.` }
-        : stage === "PERBAIKAN_VENDOR" ? { hasil: "DAPAT", rca: "Device Error: gangguan jalur daya dan penurunan kapasitas baterai.", sparepart: "1 port pengisian; 1 baterai", damageCategory: "DEVICE_ERROR", warrantyStatus: "COVER" }
+        : stage === "PERBAIKAN_VENDOR" ? { hasil: "DAPAT", rca: "Device Error: gangguan jalur daya dan penurunan kapasitas baterai.", sparepart: "1 port pengisian; 1 baterai", damageCategory: "DEVICE_ERROR", warrantyStatus: "COVER", replacementImei: replImei }
         : stage === "PENERIMAAN" ? { receivedBy: "Asisten Kebun", receivedAt: t.toISOString() }
         : {};
       await prisma.caseStep.create({
@@ -162,12 +164,27 @@ async function main() {
         await prisma.device.update({ where: { id: deviceId }, data: { status: "REPAIR" } });
         await prisma.deviceEvent.create({ data: { deviceId, caseId: c.id, occurredAt: t, description: `Laporan ${c.number} dibuat · Aktif → Repair.` } });
       }
-      if (stage === "PERBAIKAN_VENDOR") {
-        await prisma.case.update({ where: { id: c.id }, data: { damageCategory: "DEVICE_ERROR", warrantyStatus: "COVER" } });
+      if (stage === "PERBAIKAN_VENDOR" && !replacementId) {
+        // Vendor selalu mengirim unit pengganti (GPS Beredar): No. aset pindah ke IMEI baru.
+        await prisma.device.update({ where: { id: deviceId }, data: { assetNo: null, status: "DIGANTI_MENUNGGU" } });
+        const repl = await prisma.device.create({
+          data: { imei: replImei, assetNo: dev.assetNo, status: "REPAIR", ownerEstateId: dev.ownerEstateId, userEstateId: dev.userEstateId, pemanen: dev.pemanen, vendorId: dev.vendorId, warrantyStart: t, replacesId: deviceId },
+        });
+        replacementId = repl.id;
+        await prisma.case.update({ where: { id: c.id }, data: { damageCategory: "DEVICE_ERROR", warrantyStatus: "COVER", replacementDeviceId: repl.id } });
+        await prisma.deviceEvent.create({ data: { deviceId, caseId: c.id, occurredAt: t, description: `Diganti vendor dengan IMEI ${replImei}. No. aset ${dev.assetNo} dipindah. Status menunggu keputusan OPTR.` } });
+        await prisma.deviceEvent.create({ data: { deviceId: repl.id, caseId: c.id, occurredAt: t, description: `Unit pengganti untuk ${imei} (${c.number}).` } });
       }
       if (action === "CLOSE" || action === "RESOLVE_AT_ESTATE") {
         await prisma.case.update({ where: { id: c.id }, data: { closedAt: t, isDraft: false } });
-        await prisma.device.update({ where: { id: deviceId }, data: { status: "AKTIF" } });
+        await prisma.device.update({ where: { id: replacementId ?? deviceId }, data: { status: "AKTIF", ...(replacementId ? { installDate: t } : {}) } });
+        await prisma.backupLoan.updateMany({ where: { caseId: c.id, returnedAt: null }, data: { returnedAt: t } });
+      }
+      if (action === "SEND_TO_VENDOR" && opts.backup) {
+        // ROSIT meminjamkan backup saat unit dibawa ke OPTR / vendor.
+        const b = await prisma.device.findUniqueOrThrow({ where: { backupCode: opts.backup } });
+        await prisma.backupLoan.create({ data: { deviceId: b.id, estateId: est.id, caseId: c.id, sentAt: t, reference: `${opts.backup} · ${c.number}` } });
+        await prisma.deviceEvent.create({ data: { deviceId: b.id, caseId: c.id, occurredAt: t, description: `Dipinjamkan ke ${estateCode} untuk ${c.number}.` } });
       }
       stage = tr.to;
       t = new Date(t.getTime() + 1000 * 60 * 60 * 30);
@@ -176,13 +193,13 @@ async function main() {
   }
 
   const toVendor: Action[] = ["SEND_TO_ROSIT", "SEND_TO_OPTR", "SEND_TO_VENDOR"];
-  await seedCase("SBNE", 101, "GPS tidak mengirim lokasi", "2026-10-01", toVendor);
-  await seedCase("SBKE", 127, "Baterai cepat habis", "2026-10-02", toVendor);
+  await seedCase("SBNE", 101, "GPS tidak mengirim lokasi", "2026-10-01", toVendor, { backup: "BCK-ROS-001" });
+  await seedCase("SBKE", 127, "Baterai cepat habis", "2026-10-02", toVendor, { backup: "BCK-ROS-002" });
   await seedCase("KILE", 151, "Tidak menyala", "2026-10-03", ["SEND_TO_ROSIT", "SEND_TO_OPTR"]);
   await seedCase("SBNE", 102, "Sinyal terputus", "2026-10-05", ["SEND_TO_ROSIT"]);
-  await seedCase("KILE", 152, "Port pengisian rusak", "2026-10-06", [...toVendor, "SEND_TO_OPTR", "QC_PASS", "POSTQC_PASS"]);
+  await seedCase("KILE", 152, "Port pengisian rusak", "2026-10-06", [...toVendor, "SEND_TO_OPTR", "QC_PASS", "POSTQC_PASS"], { backup: "BCK-ROS-003" });
   await seedCase("SBKE", 128, "Lampu mati", "2026-10-08", [...toVendor, "SEND_TO_OPTR"]);
-  await seedCase("SBNE", 103, "Baterai cepat habis", "2026-09-10", [...toVendor, "SEND_TO_OPTR", "QC_PASS", "POSTQC_PASS", "CLOSE"]);
+  await seedCase("SBNE", 103, "Baterai cepat habis", "2026-09-10", [...toVendor, "SEND_TO_OPTR", "QC_PASS", "POSTQC_PASS", "CLOSE"], { backup: "BCK-ROS-004" });
   await seedCase("MRBE", 173, "GPS tidak mengirim lokasi", "2026-09-20", ["RESOLVE_AT_ESTATE"]);
   await seedCase("PSKE", 189, "Sinyal terputus", "2026-10-07", ["SEND_TO_ROSIT"]);
   await seedCase("SBNE", 104, "Tidak menyala", "2026-10-09", []); // draf

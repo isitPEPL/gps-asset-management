@@ -1,0 +1,200 @@
+import "server-only";
+import type { DeviceStatus, Prisma } from "@prisma/client";
+import { prisma } from "./db";
+import { deviceScope, type CurrentUser } from "./session";
+import { WorkflowError } from "./workflow";
+
+type Tx = Prisma.TransactionClient;
+
+export const DEVICE_STATUS_LABEL: Record<DeviceStatus, string> = {
+  AKTIF: "Aktif",
+  REPAIR: "Repair",
+  BACKUP: "Backup",
+  HILANG: "Hilang",
+  DIGANTI_MENUNGGU: "Diganti – menunggu keputusan",
+  AFKIR: "Afkir",
+};
+
+/** Tahap di mana unit sudah meninggalkan estate sehingga estate butuh backup ROSIT. */
+export const NEEDS_BACKUP_STAGES = ["PEMERIKSAAN_OPTR", "PERBAIKAN_VENDOR", "QC_OPTR", "ROSIT_PASCA_QC"] as const;
+
+function requireRole(user: CurrentUser, roles: CurrentUser["role"][]) {
+  if (!roles.includes(user.role)) throw new WorkflowError("Anda tidak berhak melakukan tindakan ini.");
+}
+
+async function nextBackupCode(tx: Tx): Promise<string> {
+  const rows = await tx.device.findMany({ where: { backupCode: { startsWith: "BCK-ROS-" } }, select: { backupCode: true } });
+  const max = rows.reduce((m, r) => Math.max(m, Number(r.backupCode?.slice(8)) || 0), 0);
+  return `BCK-ROS-${String(max + 1).padStart(3, "0")}`;
+}
+
+function parseDate(v: string | undefined | null): Date | null {
+  if (!v) return null;
+  const s = v.trim();
+  // terima YYYY-MM-DD atau DD/MM/YYYY
+  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  const d = m ? new Date(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}T08:00:00+07:00`) : new Date(`${s}T08:00:00+07:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export type NewDeviceInput = {
+  imei: string;
+  assetNo?: string;
+  kind: "OPERASIONAL" | "BACKUP";
+  estateCode?: string;
+  regionCode?: string;
+  pemanen?: string;
+  installDate?: string;
+  warrantyStart?: string;
+};
+
+async function createDeviceTx(tx: Tx, actor: CurrentUser, input: NewDeviceInput) {
+  const imei = input.imei.trim();
+  if (!/^\d{15}$/.test(imei)) throw new WorkflowError(`IMEI "${imei}" harus 15 digit angka.`);
+  if (await tx.device.findUnique({ where: { imei } })) throw new WorkflowError(`IMEI ${imei} sudah terdaftar.`);
+  const assetNo = input.assetNo?.trim() || null;
+  if (assetNo && (await tx.device.findUnique({ where: { assetNo } }))) throw new WorkflowError(`No. aset ${assetNo} sudah dipakai.`);
+
+  const vendor = await tx.vendor.findFirst();
+  const install = parseDate(input.installDate);
+  const warranty = parseDate(input.warrantyStart) ?? install;
+
+  if (input.kind === "BACKUP") {
+    const region = await tx.region.findUnique({ where: { code: (input.regionCode ?? "").trim() } });
+    if (!region) throw new WorkflowError(`Region "${input.regionCode ?? ""}" tidak ditemukan.`);
+    const d = await tx.device.create({
+      data: {
+        imei, assetNo, kind: "BACKUP", status: "BACKUP", backupCode: await nextBackupCode(tx), backupRegionId: region.id,
+        vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
+      },
+    });
+    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Ditambahkan ke stok backup ${region.code} oleh ${actor.name}.` } });
+    return d;
+  }
+
+  const estate = await tx.estate.findUnique({ where: { code: (input.estateCode ?? "").trim().toUpperCase() } });
+  if (!estate) throw new WorkflowError(`Estate "${input.estateCode ?? ""}" tidak ditemukan.`);
+  const d = await tx.device.create({
+    data: {
+      imei, assetNo, kind: "OPERASIONAL", status: "AKTIF", ownerEstateId: estate.id, userEstateId: estate.id,
+      pemanen: input.pemanen?.trim() || null, vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
+    },
+  });
+  await tx.deviceEvent.create({ data: { deviceId: d.id, occurredAt: install ?? new Date(), description: `Instalasi ${estate.code} · perangkat aktif.` } });
+  return d;
+}
+
+export async function createDevice(actor: CurrentUser, input: NewDeviceInput) {
+  requireRole(actor, ["OPTR"]);
+  return prisma.$transaction((tx) => createDeviceTx(tx, actor, input));
+}
+
+/**
+ * Import CSV. Header (urutan bebas, pemisah koma atau titik koma):
+ * imei, no_aset, jenis (OPERASIONAL/BACKUP), estate, region, pemanen, tgl_install, tgl_garansi
+ */
+export async function importDevices(actor: CurrentUser, csv: string): Promise<{ created: number; errors: string[] }> {
+  requireRole(actor, ["OPTR"]);
+  const lines = csv.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) throw new WorkflowError("File CSV kosong atau tidak punya baris data.");
+  const sep = lines[0].includes(";") ? ";" : ",";
+  const header = lines[0].split(sep).map((h) => h.trim().toLowerCase());
+  const col = (row: string[], ...names: string[]) => {
+    for (const n of names) {
+      const i = header.indexOf(n);
+      if (i >= 0) return row[i]?.trim().replace(/^"|"$/g, "") ?? "";
+    }
+    return "";
+  };
+  if (!header.includes("imei")) throw new WorkflowError("Kolom 'imei' wajib ada di baris pertama.");
+
+  let created = 0;
+  const errors: string[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = lines[i].split(sep);
+    const kind = col(row, "jenis", "kind").toUpperCase() === "BACKUP" ? "BACKUP" : "OPERASIONAL";
+    try {
+      await prisma.$transaction((tx) =>
+        createDeviceTx(tx, actor, {
+          imei: col(row, "imei"),
+          assetNo: col(row, "no_aset", "asset", "assetno"),
+          kind,
+          estateCode: col(row, "estate"),
+          regionCode: col(row, "region"),
+          pemanen: col(row, "pemanen"),
+          installDate: col(row, "tgl_install", "install"),
+          warrantyStart: col(row, "tgl_garansi", "garansi"),
+        }),
+      );
+      created++;
+    } catch (e) {
+      errors.push(`Baris ${i + 1}: ${e instanceof WorkflowError ? e.message : "gagal disimpan"}`);
+    }
+  }
+  return { created, errors };
+}
+
+/** OPTR memutuskan nasib IMEI lama yang digantikan vendor. */
+export async function decideReplacedDevice(actor: CurrentUser, deviceId: string, decision: "STOK" | "AFKIR" | "HILANG") {
+  requireRole(actor, ["OPTR"]);
+  await prisma.$transaction(async (tx) => {
+    const d = await tx.device.findUnique({ where: { id: deviceId }, include: { ownerEstate: true, userEstate: true } });
+    if (!d || d.status !== "DIGANTI_MENUNGGU") throw new WorkflowError("Perangkat tidak dalam status menunggu keputusan.");
+    if (decision === "STOK") {
+      // GPS Beredar: unit hasil perbaikan masuk stok backup region asalnya.
+      const regionId = d.userEstate?.regionId ?? d.ownerEstate?.regionId;
+      if (!regionId) throw new WorkflowError("Region asal perangkat tidak diketahui.");
+      const code = await nextBackupCode(tx);
+      await tx.device.update({
+        where: { id: d.id },
+        data: { kind: "BACKUP", status: "BACKUP", backupCode: code, backupRegionId: regionId, ownerEstateId: null, userEstateId: null, pemanen: null },
+      });
+      await tx.deviceEvent.create({ data: { deviceId: d.id, description: `OPTR: unit hasil perbaikan masuk stok backup sebagai ${code}.` } });
+    } else {
+      await tx.device.update({ where: { id: d.id }, data: { status: decision } });
+      await tx.deviceEvent.create({ data: { deviceId: d.id, description: `OPTR: unit ditandai ${decision === "AFKIR" ? "afkir / rusak total" : "hilang"}.` } });
+    }
+  });
+}
+
+/** ROSIT (atau OPTR) meminjamkan unit backup ke estate di region yang sama. */
+export async function sendBackup(actor: CurrentUser, input: { deviceId: string; estateId: string; caseId?: string; reference?: string }) {
+  requireRole(actor, ["ROSIT", "OPTR"]);
+  return prisma.$transaction(async (tx) => {
+    const d = await tx.device.findFirst({ where: { AND: [{ id: input.deviceId }, deviceScope(actor)] }, include: { loans: { where: { returnedAt: null } } } });
+    if (!d || d.kind !== "BACKUP" || d.status !== "BACKUP") throw new WorkflowError("Unit backup tidak ditemukan.");
+    if (d.loans.length) throw new WorkflowError(`${d.backupCode} sedang dipinjam.`);
+    const estate = await tx.estate.findUnique({ where: { id: input.estateId } });
+    if (!estate || estate.regionId !== d.backupRegionId) throw new WorkflowError("Estate tujuan harus berada di region yang sama dengan stok backup.");
+    let caseNumber = "";
+    if (input.caseId) {
+      const c = await tx.case.findUnique({ where: { id: input.caseId } });
+      if (!c || c.estateId !== estate.id) throw new WorkflowError("Kasus terkait harus dari estate tujuan.");
+      caseNumber = c.number;
+    }
+    const loan = await tx.backupLoan.create({
+      data: { deviceId: d.id, estateId: estate.id, caseId: input.caseId || null, reference: input.reference?.trim() || null },
+    });
+    await tx.deviceEvent.create({
+      data: { deviceId: d.id, caseId: input.caseId || null, description: `Dipinjamkan ke ${estate.code}${caseNumber ? ` untuk ${caseNumber}` : ""} oleh ${actor.name}.` },
+    });
+    if (input.caseId) {
+      await tx.activityLog.create({
+        data: { caseId: input.caseId, actorId: actor.id, role: actor.role, stage: (await tx.case.findUniqueOrThrow({ where: { id: input.caseId } })).stage, description: `GPS backup ${d.backupCode} (${d.imei}) dikirim ke ${estate.code}.` },
+      });
+    }
+    return { loan, code: d.backupCode ?? d.imei, estate: estate.code };
+  });
+}
+
+export async function returnBackup(actor: CurrentUser, loanId: string) {
+  requireRole(actor, ["ROSIT", "OPTR"]);
+  return prisma.$transaction(async (tx) => {
+    const loan = await tx.backupLoan.findUnique({ where: { id: loanId }, include: { device: true, estate: true } });
+    if (!loan || loan.returnedAt) throw new WorkflowError("Peminjaman tidak ditemukan atau sudah dikembalikan.");
+    if (actor.role === "ROSIT" && !actor.regions.some((r) => r.id === loan.device.backupRegionId)) throw new WorkflowError("Bukan stok region Anda.");
+    await tx.backupLoan.update({ where: { id: loan.id }, data: { returnedAt: new Date() } });
+    await tx.deviceEvent.create({ data: { deviceId: loan.deviceId, caseId: loan.caseId, description: `Kembali dari ${loan.estate.code} ke stok ROSIT.` } });
+    return { code: loan.device.backupCode ?? loan.device.imei };
+  });
+}

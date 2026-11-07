@@ -62,6 +62,7 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
         actions={actionsFor(stage).map(({ action, transition }) => ({ action, label: transition.label, tone: transition.tone }))}
         draft={draft}
         userName={user.name}
+        replacementImei={c.replacementDevice?.imei ?? null}
         device={{
           imei: c.device.imei,
           assetNo: c.device.assetNo,

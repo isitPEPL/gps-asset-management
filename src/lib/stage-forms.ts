@@ -25,10 +25,10 @@ export type StepPayload = z.infer<typeof stepPayload>;
 const req = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 
 /** Mengembalikan daftar pesan error (kosong = valid). */
-export function validateStep(stage: Stage, action: Action, p: StepPayload, existingPhotoCount: number): string[] {
+export function validateStep(stage: Stage, action: Action, p: StepPayload, ctx: { existingPhotos: number; hasReplacement: boolean }): string[] {
   const errors: string[] = [];
   const items = CHECKLISTS[stage] ?? [];
-  const photos = existingPhotoCount + p.attachments.length;
+  const photos = ctx.existingPhotos + p.attachments.length;
 
   const checklistComplete = items.every((i) => p.checklist[i.key]?.checked && req(p.checklist[i.key]?.result));
   const requireChecklist = () => {
@@ -62,8 +62,10 @@ export function validateStep(stage: Stage, action: Action, p: StepPayload, exist
         const cost = Number(p.data.repairCost);
         if (!Number.isFinite(cost) || cost < 0) errors.push("Biaya perbaikan/penggantian wajib diisi untuk Void / No Warranty.");
       }
-      if (req(p.data.replacementImei) && !/^\d{15}$/.test(String(p.data.replacementImei).trim())) {
-        errors.push("IMEI pengganti harus 15 digit.");
+      // Vendor selalu mengirim unit pengganti (model GPS Beredar); kecuali sudah diisi di putaran sebelumnya.
+      if (!ctx.hasReplacement) {
+        if (!req(p.data.replacementImei)) errors.push("IMEI unit pengganti wajib diisi.");
+        else if (!/^\d{15}$/.test(String(p.data.replacementImei).trim())) errors.push("IMEI pengganti harus 15 digit.");
       }
       break;
     }

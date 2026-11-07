@@ -21,6 +21,8 @@ export type StageFormProps = {
   draft: StepPayload | null;
   device: { imei: string; assetNo: string | null; estate: string; pemanen: string | null; warrantyStart: string | null };
   userName: string;
+  /** IMEI unit pengganti yang sudah tercatat (putaran QC sebelumnya) */
+  replacementImei?: string | null;
   aside?: React.ReactNode;
 };
 
@@ -170,7 +172,7 @@ export function StageForm(props: StageFormProps) {
           {checklistBlock}
 
           {stage === "PERBAIKAN_VENDOR" && (
-            <VendorFields data={data} set={set} suggestion={suggestion} />
+            <VendorFields data={data} set={set} suggestion={suggestion} existingReplacement={props.replacementImei} />
           )}
 
           {stage === "PENERIMAAN" && (
@@ -268,7 +270,7 @@ const MAIN_TITLE: Partial<Record<Stage, string>> = {
   PENERIMAAN: "Daftar pemeriksaan penerimaan",
 };
 
-function VendorFields({ data, set, suggestion }: { data: Record<string, unknown>; set: (k: string, v: unknown) => void; suggestion: "COVER" | "VOID" | "NO_WARRANTY" | null }) {
+function VendorFields({ data, set, suggestion, existingReplacement }: { data: Record<string, unknown>; set: (k: string, v: unknown) => void; suggestion: "COVER" | "VOID" | "NO_WARRANTY" | null; existingReplacement?: string | null }) {
   const ws = data.warrantyStatus as string | undefined;
   return (
     <div className="space-y-4">
@@ -322,10 +324,21 @@ function VendorFields({ data, set, suggestion }: { data: Record<string, unknown>
           <p className="mt-1 text-xs text-slate-500">Dibebankan ke estate pengguna terakhir perangkat.</p>
         </div>
       )}
-      <div>
-        <Label>IMEI unit pengganti (opsional)</Label>
-        <Input inputMode="numeric" maxLength={15} value={String(data.replacementImei ?? "")} onChange={(e) => set("replacementImei", e.target.value)} placeholder="Isi bila unit diganti baru oleh vendor" />
-        <p className="mt-1 text-xs text-slate-500">No. aset akan dipindah ke IMEI baru; garansi baru 1 tahun sejak tanggal penggantian.</p>
+      <div className="rounded-md border border-blue-100 bg-blue-50/60 p-4">
+        <p className="mb-2 text-sm font-semibold text-slate-900">GPS pengganti ke estate</p>
+        {existingReplacement ? (
+          <p className="text-sm text-slate-700">
+            Unit pengganti sudah tercatat: <b>{existingReplacement}</b>. Tidak perlu diisi ulang.
+          </p>
+        ) : (
+          <>
+            <Label required>IMEI unit pengganti</Label>
+            <Input inputMode="numeric" maxLength={15} value={String(data.replacementImei ?? "")} onChange={(e) => set("replacementImei", e.target.value)} placeholder="15 digit IMEI unit yang dikirim" />
+            <p className="mt-1 text-xs text-slate-500">
+              Unit ini dikirim bersama laporan ke OPTR untuk QC, lalu menjadi milik estate setelah diterima. No. aset pindah ke IMEI ini; garansi baru 1 tahun sejak hari ini.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
