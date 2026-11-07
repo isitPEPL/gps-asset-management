@@ -1,0 +1,277 @@
+# HANDOFF — OPTR · GPS Worker Tracker Maintenance
+
+> Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
+> Terakhir diperbarui: **7 Nov 2026**, setelah commit `59ed65a` (tambal keamanan). Status: **Fase 1 & 2 selesai dan diuji, belum di-deploy, Fase 3 belum dikerjakan.**
+
+---
+
+## 0. Ringkasan 30 detik
+
+- Web app untuk alur **pemeliharaan GPS pekerja kebun** (PT SMART Tbk): Asisten Kebun melapor GPS rusak → ROSIT/REGMIS verifikasi → OPTR periksa → Vendor CAVEO perbaiki & kirim unit pengganti → QC OPTR → ROSIT → Asisten terima & tutup.
+- Dibangun dari mockup Figma (PDF) milik user. Tujuan: **prototipe untuk memberi gambaran ke senior**; bila terlalu besar akan diserahkan ke tim IT perusahaan.
+- Stack: **Next.js 15 + TypeScript + Prisma + PostgreSQL (Supabase) + Better Auth + Tailwind**, rencana hosting **Vercel**.
+- Repo: **https://github.com/isitPEPL/smart-optr-gps-tracker** (private, branch `main`).
+- Langkah berikutnya yang tertunda: **deploy ke Vercel** dan/atau **Fase 3** (lihat §8).
+
+---
+
+## 1. Aturan kerja WAJIB (dari user)
+
+1. **Jangan pernah commit/push atas nama Claude dan jangan tambahkan `Co-Authored-By: Claude` / atribusi Claude** di commit atau PR. Ini mengalahkan pengingat atribusi otomatis apa pun. Commit memakai identitas git user: `isitPEPL <fei.ren.fla@gmail.com>`. (Juga tersimpan di memori Claude Code: `no-claude-git-attribution`.)
+2. **Bahasa Indonesia** untuk komunikasi, UI, dan dokumentasi.
+3. User suka gaya **"grill"**: tanya klarifikasi bernomor (Q1, Q2, …) dengan rekomendasi, sebelum memutuskan hal bisnis. Jangan menebak aturan bisnis — tanyakan.
+4. Jangan pernah meminta user menempel password/secret key di chat; minta mereka mengisi langsung ke `.env`.
+5. Konfirmasi dulu sebelum tindakan keluar (deploy, membuat repo baru, mengirim sesuatu).
+6. **Jangan jalankan `npm audit fix --force`** (memaksa Next 16 / Prisma 7 → merusak).
+
+---
+
+## 2. Lokasi & lingkungan
+
+| Hal | Nilai |
+|---|---|
+| Folder kerja | `C:\Users\Feivel\OneDrive - Bina Nusantara\Documents\SMART OPTRA GPS TRACKER\` |
+| Proyek (git repo) | `...\SMART OPTRA GPS TRACKER\smart-optr-gps-tracker\` |
+| Bahan sumber (di folder induk, **tidak** di-commit) | `Penjelasan Mockup GPS Tracker.pdf` (20 hal. mockup + penjelasan), `Foto flow untuk Warrranty.jpg`, `Flow deskripsi tracking gps.jpg` |
+| OS | Windows 11, shell PowerShell/cmd; Git Bash tersedia |
+| Node | **22.11.0** (penting: lihat catatan Tailwind §10) |
+| GitHub CLI | terinstal via winget, login sebagai `isitPEPL`. Di Git Bash perlu `export PATH="$PATH:/c/Program Files/GitHub CLI"` |
+| Docker | tidak ada |
+| Preview lokal (Claude desktop) | `...\SMART OPTRA GPS TRACKER\.claude\launch.json` → konfigurasi `web` = `npm --prefix smart-optr-gps-tracker run dev`, port 3000 |
+| Folder ada di **OneDrive** | sinkronisasi `node_modules` bisa lambat; belum jadi masalah |
+
+### Supabase (database + storage)
+| Hal | Nilai |
+|---|---|
+| Project ref | `pvlcjxygsnfqytcftdir` |
+| Region | **ap-south-1 (Mumbai)** — bukan Singapore (user membuatnya di Mumbai; diputuskan tetap dipakai) |
+| Pooler host | `aws-0-ap-south-1.pooler.supabase.com` (port 6543 transaction → `DATABASE_URL`, port 5432 session → `DIRECT_URL`) |
+| Username DB | `postgres.pvlcjxygsnfqytcftdir` |
+| Storage bucket | `lampiran` (privat, maks 5 MB, JPG/PNG/PDF) — sudah dibuat |
+| Free tier | **di-pause setelah 7 hari tanpa aktivitas** → rencana cron anti-pause (§8.1) |
+| Latensi dari laptop user | ±365 ms per query (karena Mumbai). Karena itu Vercel diset region `bom1` (Mumbai) di `vercel.json` |
+
+### File `.env` (ada di laptop user, **TIDAK** di git)
+Variabel (lihat `.env.example`): `DATABASE_URL` (…:6543/postgres?pgbouncer=true&connection_limit=5), `DIRECT_URL` (…:5432/postgres), `BETTER_AUTH_SECRET` (sudah digenerate), `BETTER_AUTH_URL` (`http://localhost:3000` lokal), `SUPABASE_URL` (`https://pvlcjxygsnfqytcftdir.supabase.co`), `SUPABASE_SERVICE_ROLE_KEY` (`sb_secret_…`, diisi user), `STORAGE_BUCKET=lampiran`, `NEXT_PUBLIC_DEMO_MODE=true`, `DEMO_PASSWORD=demo12345`, `SEED_PASSWORD=demo12345`.
+> Riwayat: password DB pertama sempat terkirim di chat → user sudah me-reset. Password saat ini hanya ada di `.env`.
+
+---
+
+## 3. Cara menjalankan
+
+```cmd
+cd /d "C:\Users\Feivel\OneDrive - Bina Nusantara\Documents\SMART OPTRA GPS TRACKER\smart-optr-gps-tracker"
+npm install
+npm run dev            :: http://localhost:3000
+```
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | server development |
+| `npm run build` / `npm start` | build & jalankan versi produksi |
+| `npm run typecheck` / `npm run lint` | cek TypeScript / ESLint |
+| `npm run db:migrate` | buat & jalankan migrasi baru (dev) |
+| `npm run db:deploy` | jalankan migrasi ke DB (produksi) |
+| `npm run db:seed` | **hapus semua data** lalu isi data demo |
+| `npm run db:studio` | lihat/edit tabel di browser |
+
+**Akun demo** (password `demo12345`): `asisten.sbne@demo.local` (+ `asisten.sbke@`, `asisten.kile@`, `asisten.mrbe@`, `asisten.pske@`), `rosit@demo.local` (ROSIT, JAMBI 1 + JAMBI 2), `regmis@demo.local` (REGMIS, RIAU 1), `optr@demo.local`, `vendor@demo.local`.
+Tombol **"Tampilan peran (demo)"** di header berganti ke akun demo role lain (Asisten = SBNE).
+
+---
+
+## 4. Keputusan bisnis (ringkas — detail di `docs/keputusan.md`)
+
+**Role & wilayah**
+- 4 role: `ASISTEN_KEBUN`, `ROSIT` (label jabatan ROSIT atau **REGMIS**, hak sama), `OPTR`, `VENDOR`.
+- 1 estate = tepat 1 Asisten Kebun. 1 region = tepat 1 ROSIT/REGMIS; 1 ROSIT boleh banyak region.
+- Vendor hanya **CAVEO** (tetap disimpan sebagai baris data). Mandor, pemanen, Tim Operasional **bukan** pengguna.
+- Nama mengikuti mockup ("Asisten Kebun", "OPTR"), bukan "Asisten Divisi"/"OPTRA" dari foto flow.
+
+**Alur kasus** (state machine di `src/lib/workflow.ts`)
+```
+PENGECEKAN_AWAL ─Masalah teratasi→ SELESAI_DI_ESTATE
+      │ Berita Acara → Kirim ke ROSIT
+VERIFIKASI_ROSIT ─Kirim ke kebun→ PENERIMAAN ─Close→ SELESAI
+      │ Kirim ke OPTR
+PEMERIKSAAN_OPTR ─Balikkan ke ROSIT→ VERIFIKASI_ROSIT
+      │ Kirim ke Vendor
+PERBAIKAN_VENDOR → QC_OPTR ─Tidak lolos→ PERBAIKAN_VENDOR
+                    │ Lolos
+              ROSIT_PASCA_QC ─Tidak lolos→ QC_OPTR
+                    │ Lolos → PENERIMAAN
+```
+- Isian tahap terkunci setelah dikirim; tercatat di `CaseStep` + `ActivityLog`. Tombol "Lanjutkan" hanya untuk role pemegang tahap.
+- **SLA tidak dibuat** (keputusan senior). Notifikasi hanya dalam aplikasi (Fase 3).
+
+**Garansi**
+- Garansi 1 tahun sejak `warrantyStart` (tanggal beli/penggantian). Perbaikan tidak memperpanjang garansi.
+- Saran otomatis (vendor tetap memutuskan): Human Error → NO_WARRANTY; Device Error + masih garansi → COVER; Device Error + habis → VOID.
+- Void/No Warranty: vendor langsung kerjakan & catat biaya (tanpa persetujuan OPTR — *default*), dibebankan ke **estate pengguna terakhir**.
+
+**Model GPS Beredar** (diputuskan 7 Nov dari ingatan user tentang info senior)
+- GPS berpindah antar-estate **hanya dalam region yang sama**. Garansi melekat ke IMEI.
+- **Dua jenis backup:**
+  1. **Backup ROSIT** (`BCK-ROS-xxx`, halaman Stok Backup): pinjaman sementara di awal (saat unit dibawa ke OPTR/vendor); otomatis kembali ke stok saat kasus ditutup.
+  2. **Unit pengganti vendor**: vendor **selalu** mengetik IMEI pengganti secara **manual** (wajib) di form Perbaikan Vendor; unit ikut jalur QC→ROSIT→Asisten dan menjadi milik estate (No. aset pindah ke IMEI baru, garansi baru 1 tahun).
+- IMEI lama → status `DIGANTI_MENUNGGU`; OPTR memutuskan **Masuk stok backup** (dapat kode BCK baru, region asal) / **Afkir** / **Hilang**.
+- Vendor **tidak** memakai halaman Stok Backup.
+
+**Lain-lain (default, menunggu senior)**: nomor kasus `GPS-{tahun}-{urut 3 digit}`; master data via seed + OPTR punya Kelola User & Import CSV.
+
+---
+
+## 5. Arsitektur kode
+
+```
+prisma/schema.prisma        15 tabel (lihat docs/database.md). previewFeatures relationJoins.
+prisma/seed.ts              Data demo: 3 region, 5 estate, 100 GPS + 10 backup, 9 akun, 10 kasus contoh
+                            (kasus dijalankan lewat TRANSITIONS agar konsisten; ada unit pengganti & pinjaman backup).
+prisma/migrations/          1 migrasi: 20261106154436_init (sama persis dengan skema sekarang).
+src/lib/
+  workflow.ts               STATE MACHINE: STAGES, STAGE_OWNER, TRANSITIONS, nextStage(). Sumber kebenaran alur.
+  checklists.ts             Item checklist per tahap (dari mockup) + jenis/kategori kerusakan.
+  stage-forms.ts            Validasi zod 4 per tahap (validateStep) + batas ukuran payload.
+  case-service.ts           startCase, saveDraft, submitStep (semua efek samping dalam 1 transaksi:
+                            status device, penggantian IMEI, auto-return backup saat CLOSE, log, lampiran).
+  case-queries.ts           listCases, caseStats (1 groupBy), filterOptions, OWNED_STAGES.
+  device-service.ts         createDevice, importDevices (CSV), decideReplacedDevice, sendBackup, returnBackup.
+  device-queries.ts         listDevices, getDeviceDetail, backupOverview (kasus butuh backup).
+  user-service.ts           listUsers, createUser (validasi 1 estate/1 asisten, 1 region/1 ROSIT), resetPassword.
+  session.ts                getCurrentUser, requireUser, caseScope/deviceScope (cakupan data per role).
+  auth.ts                   Better Auth (email+password, signup dimatikan, cookieCache 5 menit, nextCookies).
+  storage.ts                Supabase Storage (signed upload URL → upload langsung dari browser; signed view URL).
+  warranty.ts, roles.ts, demo.ts, format.ts, db.ts
+src/app/
+  login/                    Halaman login (+ daftar akun demo jika DEMO_MODE).
+  auth-actions.ts           login, logout, switchRoleAction (demo).
+  (app)/layout.tsx          Sidebar + header + role switcher.
+  (app)/page.tsx            Dashboard per role (Asisten / ROSIT / OPTR / Vendor).
+  (app)/kasus/              Daftar kasus, baru (IMEI), [id] detail, [id]/tahap form tahap aktif, actions.ts.
+  (app)/database-gps/       Database GPS + riwayat + tambah/import (OPTR) + keputusan IMEI lama.
+  (app)/stok-backup/        Stok Backup ROSIT: kirim backup, catat kembali, kasus butuh backup.
+  (app)/pengguna/           Kelola User (OPTR).
+  api/auth/[...all]/        Endpoint Better Auth.
+  not-found.tsx             404 Bahasa Indonesia.
+src/components/             ui.tsx (Button/Card/Badge/Input…), stage-form.tsx (form semua tahap + modal Berita Acara),
+                            step-summary, case-table, case-filters, case-aside, file-uploader, modal, device-badges,
+                            sidebar-nav, role-switcher, print-button.
+src/middleware.ts           Redirect ke /login bila tak ada cookie sesi.
+vercel.json                 regions: ["bom1"].
+docs/keputusan.md           Semua keputusan desain + pertanyaan untuk senior.
+docs/database.md            Skema, ERD (mermaid), 22 relasi, kamus data, peta UI→tabel.
+docs/schema.sql             DDL lengkap (prisma migrate diff).
+docs/queries.sql            14 contoh query JOIN per halaman — semua sudah diuji ke DB.
+```
+
+Pola penting:
+- Semua aturan bisnis di server (`src/lib/*-service.ts`); server actions di `actions.ts` per route hanya membungkus + `revalidatePath`.
+- Error bisnis memakai `WorkflowError` → ditampilkan sebagai toast.
+- Data isian tahap disimpan sebagai JSON (`CaseStep.checklist`, `CaseStep.data`) → menambah item checklist tidak perlu migrasi.
+- Upload: browser kompres foto (≤1 MB) → `requestUploadAction` → PUT ke signed URL → path dikirim saat submit; server memvalidasi prefix `cases/{caseId}/`.
+
+---
+
+## 6. Yang SUDAH dibuat
+
+### Fase 1 (selesai, diuji end-to-end)
+- Login sungguhan + 4 role + cakupan data per role; mode demo ganti role.
+- Dashboard per role (mockup hal. 1–4) + banner "N kasus menunggu tindakan Anda".
+- Buat Laporan: cek IMEI (harus milik estate asisten) → Pengecekan Awal (checklist) → "Masalah teratasi" atau popup **Berita Acara** (simpan draf / kirim ROSIT, foto wajib).
+- Form semua tahap (mockup hal. 6–12): checklist berwarna, catatan, lampiran, simpan draf, ringkasan tahap sebelumnya, ringkasan garansi (sisa hari), saran warranty, biaya Void/No Warranty.
+- Daftar Kasus (cari, filter estate/tahap/garansi/region, "Menunggu tindakan saya", paginasi).
+- Detail Kasus: info, timeline progres, hasil per tahap (dengan thumbnail foto), log aktivitas, panel "Tindakan peran aktif", tombol Print (window.print).
+- Upload foto ke Supabase Storage (privat).
+
+### Fase 2 (selesai, diuji)
+- **Stok Backup** (mockup hal. 17–18): kartu stok, kolom Region, "Kasus yang butuh backup", popup Kirim GPS + toast sukses, Catat kembali, auto-return saat kasus ditutup.
+- **Database GPS** (hal. 13): cari/filter, jumlah per status, sisa garansi, penanda "(beredar)", panel riwayat perangkat di bawah IMEI terpilih, tautan IMEI pengganti/digantikan.
+- **Keputusan IMEI lama** (OPTR): stok / afkir / hilang.
+- **IMEI pengganti vendor wajib** (kecuali sudah ada dari putaran QC sebelumnya).
+- **Tambah perangkat & Import CSV** (OPTR; template bisa diunduh; error per baris).
+- **Kelola User** (OPTR): tambah akun, reset password.
+
+### Lainnya
+- Dokumentasi database lengkap (`docs/database.md`, `schema.sql`, `queries.sql`).
+- Tambal keamanan (7 Nov): Next 15.5.29, better-auth 1.7.18, zod 4.6.7, Prisma 6.19.3, override `postcss` 8.5.32 → audit 15→9 temuan, **0 critical**.
+- Optimasi: relationJoins, cookieCache sesi, groupBy untuk statistik, connection_limit=5.
+
+### Cara pengujian yang dipakai (untuk diulang)
+- Jalankan preview `web`, set viewport 1280×900, isi form lewat `javascript_tool`.
+- **Tunggu hidrasi React (±2–5 detik) sebelum mengklik**, kalau tidak klik diabaikan.
+- Override `window.confirm = () => true` sebelum klik tombol kirim.
+- Upload diuji dengan File dari `<canvas>` lewat `DataTransfer` ke input file.
+- Login cepat via `fetch('/api/auth/sign-in/email', {method:'POST', body: JSON {email,password}})`.
+- Setelah pengujian **selalu `npm run db:seed`** agar data demo bersih.
+
+---
+
+## 7. Status git
+
+- Branch `main`, semua sudah di-push. Commit terakhir: `59ed65a` (+ commit handoff ini).
+- Riwayat: init → Fase 1 → perbaikan Tailwind/performa → GPS Beredar → Fase 2 → dokumentasi DB → tambal keamanan → handoff.
+- `.env` di-ignore; `.env.example` di-commit.
+
+---
+
+## 8. Yang AKAN dibuat (belum dikerjakan)
+
+### 8.1 Deploy ke Vercel (tertunda atas permintaan user "nanti dulu")
+1. User login https://vercel.com dengan akun GitHub `isitPEPL`, **Import** repo `smart-optr-gps-tracker`.
+2. Isi Environment Variables = semua isi `.env`, tapi `BETTER_AUTH_URL` = URL Vercel (mis. `https://smart-optr-gps-tracker.vercel.app`). `NEXT_PUBLIC_DEMO_MODE=true` untuk demo.
+3. Build command default (`npm run build` sudah menjalankan `prisma generate`). Region otomatis `bom1` dari `vercel.json`.
+4. Database produksi = DB Supabase yang sama (sudah dimigrasi & di-seed). Migrasi baru: jalankan `npm run db:deploy` dari laptop.
+5. **Tambahkan cron anti-pause Supabase**: route `src/app/api/cron/keepalive/route.ts` (query `SELECT 1`, cek header `Authorization: Bearer ${CRON_SECRET}`) + `"crons": [{ "path": "/api/cron/keepalive", "schedule": "0 3 * * *" }]` di `vercel.json` + env `CRON_SECRET`.
+6. Uji login & satu alur di URL produksi.
+- Catatan: Vercel Hobby **non-komersial** — cukup untuk demo; untuk operasional resmi pindah ke Pro atau server perusahaan.
+
+### 8.2 Fase 3
+- **Dashboard Monitoring** (mockup hal. 19) untuk OPTR & ROSIT: kartu KPI, grafik **Kasus per tahap**, **Tren kerusakan per bulan**, **Kerusakan per jenis**, **Status unit** (Aktif/Repair/Backup/Hilang), ringkasan per estate, **total biaya per estate** (query siap di `docs/queries.sql` q13–q14). **Tanpa widget SLA.** Asisten & Vendor tetap dashboard sederhana. Perlu library grafik (mis. Recharts) — cek kompatibilitas Node 22.11.
+- **PDF per kasus** (Download Laporan): info, timeline, hasil checklist tiap tahap, catatan, thumbnail foto — di halaman detail & halaman tahap (mockup hal. 9 "Print Laporan" / "Download Laporan").
+- **Export Excel** untuk Daftar Kasus & Database GPS.
+- **Notifikasi dalam aplikasi**: tabel `Notification` sudah ada tapi belum diisi/ditampilkan. Isi saat kasus pindah tahap (ke user pemegang tahap berikutnya sesuai wilayah) + ikon lonceng di header.
+- **Popup "Detail Laporan"** (mockup hal. 15) dari tombol "Lihat detail" di tabel, dengan tombol "Lanjut Laporan" ke halaman detail (saat ini "Lihat detail" langsung ke halaman Detail Kasus).
+
+---
+
+## 9. Pertanyaan terbuka untuk senior (tidak menghambat)
+
+1. Konfirmasi model **GPS Beredar** + dua jenis backup (§4) sudah benar.
+2. Void / No Warranty perlu persetujuan biaya OPTR? (sekarang: tidak)
+3. Format nomor kasus `GPS-2026-014` sudah sesuai?
+4. Siapa yang mengelola master data; boleh minta data asli region/estate/IMEI (Excel → bisa diimport lewat CSV)?
+5. Database/server apa yang dipakai perusahaan; boleh data di cloud (Mumbai/Singapore)?
+6. IMEI lama yang diganti vendor: keputusan Stok/Afkir/Hilang oleh OPTR sudah tepat?
+
+---
+
+## 10. Masalah / keterbatasan yang diketahui
+
+| # | Masalah | Dampak | Saran |
+|---|---|---|---|
+| 1 | Database di **Mumbai**; dari laptop ±365 ms/query, halaman dev 2–8 detik | Lambat saat dev lokal | Di Vercel `bom1` jauh lebih cepat. Opsional: buat project Supabase baru di Singapore + `sin1` |
+| 2 | **Tailwind dikunci 4.1.14** | Tailwind 4.3 butuh Node ≥22.12 (`require(esm)` magic-string) → crash di Node 22.11 | Jangan upgrade Tailwind tanpa upgrade Node |
+| 3 | Sisa 9 temuan `npm audit` (Prisma CLI `deepmerge-ts`/`effect`, ESLint `minimatch`) | Hanya alat dev, tidak jalan di produksi | Selesai bila naik Prisma 7 (major) — tugas tim IT |
+| 4 | Warning `package.json#prisma` deprecated | Hanya warning | Pindah ke `prisma.config.ts` saat upgrade Prisma 7 |
+| 5 | `npm run db:seed` **menghapus semua data** | Bahaya bila sudah ada data asli | Jangan jalankan di DB produksi setelah dipakai sungguhan |
+| 6 | File di Storage tidak ikut terhapus saat seed/hapus kasus | Sisa file yatim (kecil) | Bersihkan manual di Supabase Storage bila perlu |
+| 7 | Kelola User belum bisa **edit/hapus/nonaktifkan** user atau pindah estate; reset password pakai `window.prompt` | Fitur minimal | Tambah bila diminta senior |
+| 8 | Belum ada **unit test** otomatis; pengujian manual di browser | Regresi tidak tertangkap otomatis | Kandidat: test untuk `workflow.ts`, `warranty.ts`, `stage-forms.ts` |
+| 9 | Belum ada rate limit kustom / 2FA / reset password via email | Cukup untuk prototipe | Tim IT untuk produksi |
+| 10 | Mode demo (`NEXT_PUBLIC_DEMO_MODE=true`) menampilkan akun & password demo di halaman login | Wajar untuk demo | Set `false` untuk pemakaian sungguhan |
+| 11 | Layout mobile dasar (sidebar jadi menu horizontal) | Belum dioptimasi penuh | Cek bila asisten memakai HP di lapangan |
+| 12 | Seed: kasus yang melewati vendor semuanya `COVER` → query biaya (q13) kosong | Data demo kurang variatif | Tambah kasus Void contoh saat Fase 3 dashboard biaya |
+| 13 | Diagram ERD di chat sempat "putih di atas putih" | Hanya tampilan widget chat | Pakai `docs/database.md` (GitHub merender mermaid) |
+| 14 | Proyek di folder **OneDrive** | `node_modules` ikut tersinkron, kadang lambat/lock file | Opsional pindah ke folder non-OneDrive |
+
+---
+
+## 11. Riwayat diskusi penting (agar tidak ditanyakan ulang)
+
+- Hosting dipilih: Vercel (gratis) + Supabase (gratis); kode dibuat portable (Prisma, auth & storage tidak terkunci Supabase).
+- ROSIT bisa banyak region (bukan satu). REGMIS = ROSIT dengan label berbeda.
+- SLA dibatalkan oleh senior. Notifikasi in-app saja.
+- Q28 GPS Kembali vs Beredar → user memilih **Beredar**; batas region sama (sesuai foto); stok dikelola sesuai pemahaman final "dua jenis backup" (ROSIT untuk pinjaman, vendor input IMEI manual).
+- Vendor **tidak** memilih unit dari daftar stok (user menolak usulan itu) — input IMEI manual.
+- Tenggat demo: sekitar 1 minggu sejak 6 Nov 2026, "secepatnya".
+- User bertanya cara run dari cmd → sudah dijelaskan (§3).

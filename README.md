@@ -1,5 +1,7 @@
 # OPTR · GPS Worker Tracker Maintenance
 
+> **Melanjutkan proyek ini? Baca [HANDOFF.md](HANDOFF.md) dulu.**
+
 Prototipe web app untuk alur pemeliharaan GPS pekerja kebun: pelaporan oleh Asisten Kebun, verifikasi ROSIT/REGMIS, pemeriksaan OPTR, perbaikan Vendor (CAVEO), QC, dan penerimaan kembali di estate.
 
 > **Status:** prototipe untuk memberi gambaran. Data di seed adalah **data dummy**, bukan data operasional perusahaan.
