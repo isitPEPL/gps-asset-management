@@ -164,8 +164,8 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
           caseUpdate.damageCategory = String(payload.data.damageCategory);
           caseUpdate.warrantyStatus = ws;
           caseUpdate.repairCost = ws === "COVER" ? null : Math.round(Number(payload.data.repairCost));
-          // Model "GPS Kembali": biaya dibebankan ke estate pemilik.
-          caseUpdate.costEstateId = ws === "COVER" ? null : c.device.ownerEstateId;
+          // Model "GPS Beredar": biaya dibebankan ke estate pengguna terakhir.
+          caseUpdate.costEstateId = ws === "COVER" ? null : (c.device.userEstateId ?? c.estateId);
           description = `Perbaikan vendor selesai · ${WARRANTY_LABEL[ws]}. RCA: ${payload.data.rca}`;
 
           const replImei = typeof payload.data.replacementImei === "string" ? payload.data.replacementImei.trim() : "";

@@ -319,7 +319,7 @@ function VendorFields({ data, set, suggestion }: { data: Record<string, unknown>
         <div>
           <Label required>Biaya perbaikan / penggantian (Rp)</Label>
           <Input type="number" min={0} value={String(data.repairCost ?? "")} onChange={(e) => set("repairCost", e.target.value)} />
-          <p className="mt-1 text-xs text-slate-500">Dibebankan ke estate pemilik perangkat.</p>
+          <p className="mt-1 text-xs text-slate-500">Dibebankan ke estate pengguna terakhir perangkat.</p>
         </div>
       )}
       <div>
