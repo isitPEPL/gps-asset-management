@@ -83,8 +83,9 @@ async function main() {
     for (let i = 1; i <= count; i++) {
       serial++;
       const imei = `861234567890${String(serial).padStart(3, "0")}`;
-      const month = ((serial * 7) % 12) + 1;
       const year = serial % 3 === 0 ? 2025 : 2026;
+      // Tanggal install 2026 dibatasi Jan–Agu agar tidak melewati tanggal kasus contoh.
+      const month = year === 2025 ? ((serial * 7) % 12) + 1 : ((serial * 7) % 8) + 1;
       const install = d(`${year}-${String(month).padStart(2, "0")}-${String((serial % 27) + 1).padStart(2, "0")}`);
       const status = serial % 37 === 0 ? "HILANG" : "AKTIF";
       const dev = await prisma.device.create({

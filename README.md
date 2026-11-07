@@ -83,3 +83,4 @@ Akun demo (password `demo12345`): `asisten.sbne@demo.local`, `rosit@demo.local` 
 - **Fase 3**: Dashboard Monitoring (grafik), PDF & export Excel, notifikasi dalam aplikasi, popup Detail Laporan.
 
 Keputusan desain dan pertanyaan terbuka: lihat [docs/keputusan.md](docs/keputusan.md).
+Skema database, ERD, relasi, dan contoh query: lihat [docs/database.md](docs/database.md).
