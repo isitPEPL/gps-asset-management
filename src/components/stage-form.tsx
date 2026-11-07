@@ -71,7 +71,7 @@ export function StageForm(props: StageFormProps) {
   const [baOpen, setBaOpen] = useState(false);
 
   const set = (k: string, v: unknown) => setData((d) => ({ ...d, [k]: v }));
-  const payload = (): StepPayload => ({ checklist, notes, data, attachments });
+  const payload = (): StepPayload => ({ checklist, notes, data: data as StepPayload["data"], attachments });
 
   const suggestion = useMemo(
     () => (stage === "PERBAIKAN_VENDOR" ? suggestWarranty(data.damageCategory as string, device.warrantyStart ? new Date(device.warrantyStart) : null) : null),

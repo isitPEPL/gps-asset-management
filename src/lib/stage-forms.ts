@@ -7,18 +7,20 @@ import { CHECKLISTS } from "./checklists";
 import type { Action, Stage } from "./workflow";
 
 export const attachmentInput = z.object({
-  path: z.string().min(1),
-  name: z.string().min(1),
-  mime: z.string().min(1),
+  path: z.string().min(1).max(300),
+  name: z.string().min(1).max(200),
+  mime: z.string().min(1).max(100),
   size: z.number().int().nonnegative(),
 });
 export type AttachmentInput = z.infer<typeof attachmentInput>;
 
+// Batas ukuran mencegah payload raksasa dikirim ke server.
+const shortKey = z.string().max(50);
 export const stepPayload = z.object({
-  checklist: z.record(z.object({ checked: z.boolean(), result: z.string() })).default({}),
-  notes: z.string().trim().default(""),
-  data: z.record(z.any()).default({}),
-  attachments: z.array(attachmentInput).default([]),
+  checklist: z.record(shortKey, z.object({ checked: z.boolean(), result: z.string().max(100) })).default({}),
+  notes: z.string().trim().max(5000).default(""),
+  data: z.record(shortKey, z.union([z.string().max(5000), z.number(), z.boolean(), z.null()])).default({}),
+  attachments: z.array(attachmentInput).max(20).default([]),
 });
 export type StepPayload = z.infer<typeof stepPayload>;
 
@@ -57,7 +59,7 @@ export function validateStep(stage: Stage, action: Action, p: StepPayload, ctx: 
       if (!req(p.data.rca)) errors.push("RCA / akar penyebab wajib diisi.");
       if (!req(p.data.sparepart)) errors.push("Sparepart wajib diisi (isi '-' bila tidak ada).");
       if (!req(p.data.damageCategory)) errors.push("Kategori kerusakan wajib dipilih.");
-      if (!["COVER", "VOID", "NO_WARRANTY"].includes(p.data.warrantyStatus)) errors.push("Status warranty wajib dipilih.");
+      if (!["COVER", "VOID", "NO_WARRANTY"].includes(String(p.data.warrantyStatus))) errors.push("Status warranty wajib dipilih.");
       if (p.data.warrantyStatus && p.data.warrantyStatus !== "COVER") {
         const cost = Number(p.data.repairCost);
         if (!Number.isFinite(cost) || cost < 0) errors.push("Biaya perbaikan/penggantian wajib diisi untuk Void / No Warranty.");
