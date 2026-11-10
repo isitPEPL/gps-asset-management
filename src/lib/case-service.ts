@@ -161,39 +161,72 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
       case "SEND_TO_OPTR":
         if (stage === "PERBAIKAN_VENDOR") {
           const ws = payload.data.warrantyStatus as keyof typeof WARRANTY_LABEL;
+          // Putaran ulang setelah QC tidak lolos: bila unit pengganti sudah tercatat, hasil tidak diubah.
+          const outcome = c.replacementDeviceId ? c.outcome : (String(payload.data.outcome) as "KEMBALI" | "BEREDAR" | "BARU");
+          const OUTCOME_LABEL = { KEMBALI: "GPS Kembali (unit sama)", BEREDAR: "GPS Beredar (unit stok region)", BARU: "Penggantian unit baru" };
           caseUpdate.damageCategory = String(payload.data.damageCategory);
           caseUpdate.warrantyStatus = ws;
+          caseUpdate.outcome = outcome;
           caseUpdate.repairCost = ws === "COVER" ? null : Math.round(Number(payload.data.repairCost));
-          // Model "GPS Beredar": biaya dibebankan ke estate pengguna terakhir.
-          caseUpdate.costEstateId = ws === "COVER" ? null : (c.device.userEstateId ?? c.estateId);
-          description = `Perbaikan vendor selesai · ${WARRANTY_LABEL[ws]}. RCA: ${payload.data.rca}`;
+          // Pembebanan biaya mengikuti foto flow warranty:
+          //  Kembali → estate pemilik · Beredar → estate pengguna terakhir · Penggantian → estate kasus.
+          const costEstate =
+            outcome === "KEMBALI" ? (c.device.ownerEstateId ?? c.estateId)
+            : outcome === "BEREDAR" ? (c.device.userEstateId ?? c.estateId)
+            : c.estateId;
+          caseUpdate.costEstateId = ws === "COVER" ? null : costEstate;
+          description = `Perbaikan vendor selesai · ${WARRANTY_LABEL[ws]} · ${outcome ? OUTCOME_LABEL[outcome] : "-"}. RCA: ${payload.data.rca}`;
 
           const replImei = typeof payload.data.replacementImei === "string" ? payload.data.replacementImei.trim() : "";
-          if (replImei && !c.replacementDeviceId) {
-            const exists = await tx.device.findUnique({ where: { imei: replImei } });
-            if (exists) throw new WorkflowError(`IMEI pengganti ${replImei} sudah terdaftar.`);
+          if (!c.replacementDeviceId && (outcome === "BEREDAR" || outcome === "BARU")) {
             const assetNo = c.device.assetNo;
+            const existing = await tx.device.findUnique({ where: { imei: replImei }, include: { loans: { where: { returnedAt: null } } } });
+            let replId: string;
+            if (outcome === "BARU") {
+              if (existing) throw new WorkflowError(`IMEI ${replImei} sudah terdaftar. Untuk unit baru gunakan IMEI yang belum terdaftar, atau pilih "Kirim unit dari stok region".`);
+              const repl = await tx.device.create({
+                data: {
+                  imei: replImei, assetNo, status: "REPAIR", ownerEstateId: c.estateId, userEstateId: c.estateId,
+                  pemanen: c.device.pemanen, vendorId: c.device.vendorId,
+                  warrantyStart: now, // unit baru: garansi baru 1 tahun
+                  replacesId: c.deviceId,
+                },
+              });
+              replId = repl.id;
+              await deviceEvent(repl.id, `Unit baru pengganti ${c.device.imei} (${c.number}). Garansi mulai ${fmtDate(now)}.`);
+            } else if (existing) {
+              // Beredar: unit dari stok region yang sama, garansi tetap melekat pada unit.
+              if (existing.kind !== "BACKUP" || existing.status !== "BACKUP" || existing.backupRegionId !== c.regionId) {
+                throw new WorkflowError(`IMEI ${replImei} bukan unit stok di region kasus ini.`);
+              }
+              if (existing.loans.length) throw new WorkflowError(`IMEI ${replImei} sedang dipinjamkan ROSIT ke estate lain.`);
+              await tx.device.update({ where: { id: c.deviceId }, data: { assetNo: null } });
+              await tx.device.update({
+                where: { id: existing.id },
+                data: {
+                  kind: "OPERASIONAL", status: "REPAIR", backupCode: null, backupRegionId: null, assetNo,
+                  ownerEstateId: c.estateId, userEstateId: c.estateId, pemanen: c.device.pemanen, replacesId: c.deviceId,
+                },
+              });
+              replId = existing.id;
+              await deviceEvent(existing.id, `Keluar dari stok region (${existing.backupCode ?? "-"}) sebagai pengganti ${c.device.imei} untuk ${c.number}.`);
+            } else {
+              // Belum terdaftar → diperlakukan sebagai unit baru (keputusan Q44).
+              const repl = await tx.device.create({
+                data: {
+                  imei: replImei, assetNo, status: "REPAIR", ownerEstateId: c.estateId, userEstateId: c.estateId,
+                  pemanen: c.device.pemanen, vendorId: c.device.vendorId, warrantyStart: now, replacesId: c.deviceId,
+                },
+              });
+              replId = repl.id;
+              await deviceEvent(repl.id, `Unit pengganti ${c.device.imei} (${c.number}); belum terdaftar sebelumnya, dicatat sebagai unit baru.`);
+            }
             await tx.device.update({ where: { id: c.deviceId }, data: { assetNo: null, status: "DIGANTI_MENUNGGU" } });
-            const repl = await tx.device.create({
-              data: {
-                imei: replImei,
-                assetNo,
-                status: "REPAIR",
-                ownerEstateId: c.device.ownerEstateId,
-                userEstateId: c.device.userEstateId,
-                pemanen: c.device.pemanen,
-                vendorId: c.device.vendorId,
-                // Unit baru: garansi 1 tahun baru sejak tanggal penggantian.
-                warrantyStart: now,
-                replacesId: c.deviceId,
-              },
-            });
-            caseUpdate.replacementDevice = { connect: { id: repl.id } };
-            await deviceEvent(c.deviceId, `Diganti vendor dengan IMEI ${replImei}. No. aset ${assetNo ?? "-"} dipindah. Status menunggu keputusan OPTR.`);
-            await deviceEvent(repl.id, `Unit pengganti untuk ${c.device.imei} (${c.number}). Garansi mulai ${fmtDate(now)}.`);
-            description += ` Unit diganti dengan IMEI ${replImei}.`;
-          } else {
-            await deviceEvent(c.deviceId, `Vendor: ${String(payload.data.damageCategory).replace("_", " ")} / ${WARRANTY_LABEL[ws]}. ${payload.data.rca}`);
+            caseUpdate.replacementDevice = { connect: { id: replId } };
+            await deviceEvent(c.deviceId, `Diganti vendor dengan IMEI ${replImei} (${outcome ? OUTCOME_LABEL[outcome] : "-"}). No. aset ${assetNo ?? "-"} dipindah. Status menunggu keputusan OPTR.`);
+            description += ` Unit ke estate: IMEI ${replImei}.`;
+          } else if (!c.replacementDeviceId) {
+            await deviceEvent(c.deviceId, `Vendor: diperbaiki, unit yang sama kembali ke estate. ${WARRANTY_LABEL[ws]}. ${payload.data.rca}`);
           }
         }
         break;

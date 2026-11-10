@@ -5,7 +5,7 @@ import { getCaseForUser } from "@/lib/case-service";
 import { createViewUrls } from "@/lib/storage";
 import { HAPPY_PATH, STAGE_LABEL, STAGE_OWNER, isFinal, type Stage } from "@/lib/workflow";
 import { ROLE_LABEL, roleLabel } from "@/lib/roles";
-import { WARRANTY_LABEL, DAMAGE_CATEGORIES } from "@/lib/checklists";
+import { WARRANTY_LABEL, DAMAGE_CATEGORIES, OUTCOME_LABEL } from "@/lib/checklists";
 import { fmtDate, fmtDateTime, fmtRupiah } from "@/lib/format";
 import { Badge, Card, CardHeader, PageHeader, buttonClass } from "@/components/ui";
 import { StageBadge } from "@/components/case-table";
@@ -56,6 +56,7 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
               <div className="col-span-full mt-2 flex flex-wrap gap-2">
                 {c.damageCategory && <Badge tone="warn">{DAMAGE_CATEGORIES.find((d) => d.value === c.damageCategory)?.label}</Badge>}
                 {c.warrantyStatus && <Badge tone={c.warrantyStatus === "COVER" ? "ok" : "warn"}>{WARRANTY_LABEL[c.warrantyStatus]}</Badge>}
+                {c.outcome && <Badge tone="blue">{OUTCOME_LABEL[c.outcome]}</Badge>}
                 {c.repairCost !== null && <Badge tone="bad">Biaya {fmtRupiah(c.repairCost)}</Badge>}
               </div>
             </div>

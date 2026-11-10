@@ -64,10 +64,14 @@ export function validateStep(stage: Stage, action: Action, p: StepPayload, ctx: 
         const cost = Number(p.data.repairCost);
         if (!Number.isFinite(cost) || cost < 0) errors.push("Biaya perbaikan/penggantian wajib diisi untuk Void / No Warranty.");
       }
-      // Vendor selalu mengirim unit pengganti (model GPS Beredar); kecuali sudah diisi di putaran sebelumnya.
+      // Hasil perbaikan (foto flow warranty): KEMBALI / BEREDAR / BARU. Terkunci bila unit pengganti sudah tercatat.
       if (!ctx.hasReplacement) {
-        if (!req(p.data.replacementImei)) errors.push("IMEI unit pengganti wajib diisi.");
-        else if (!/^\d{15}$/.test(String(p.data.replacementImei).trim())) errors.push("IMEI pengganti harus 15 digit.");
+        const outcome = String(p.data.outcome ?? "");
+        if (!["KEMBALI", "BEREDAR", "BARU"].includes(outcome)) errors.push("Pilih hasil perbaikan: unit sama kembali, unit dari stok region, atau unit baru.");
+        if (outcome === "BEREDAR" || outcome === "BARU") {
+          if (!req(p.data.replacementImei)) errors.push("IMEI unit yang dikirim ke estate wajib diisi.");
+          else if (!/^\d{15}$/.test(String(p.data.replacementImei).trim())) errors.push("IMEI harus 15 digit.");
+        }
       }
       break;
     }

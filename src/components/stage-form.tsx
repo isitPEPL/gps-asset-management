@@ -270,8 +270,20 @@ const MAIN_TITLE: Partial<Record<Stage, string>> = {
   PENERIMAAN: "Daftar pemeriksaan penerimaan",
 };
 
+const OUTCOMES = [
+  { value: "KEMBALI", label: "Perbaiki & kembalikan unit yang sama", hint: "GPS Kembali · unit tetap milik estate pemilik. Proses lebih lama." },
+  { value: "BEREDAR", label: "Kirim unit dari stok region", hint: "GPS Beredar · estate menerima unit lain di region yang sama; unit lama masuk stok setelah diperbaiki." },
+  { value: "BARU", label: "Ganti unit baru", hint: "Penggantian · unit baru dengan garansi baru 1 tahun." },
+] as const;
+
 function VendorFields({ data, set, suggestion, existingReplacement }: { data: Record<string, unknown>; set: (k: string, v: unknown) => void; suggestion: "COVER" | "VOID" | "NO_WARRANTY" | null; existingReplacement?: string | null }) {
   const ws = data.warrantyStatus as string | undefined;
+  const outcome = data.outcome as string | undefined;
+  const costNote =
+    outcome === "KEMBALI" ? "Dibebankan ke estate pemilik unit (GPS Kembali)."
+    : outcome === "BEREDAR" ? "Dibebankan ke estate pengguna terakhir unit (GPS Beredar)."
+    : outcome === "BARU" ? "Pembelian unit baru dibebankan ke estate kasus."
+    : "Estate yang dibebani mengikuti hasil perbaikan di atas.";
   return (
     <div className="space-y-4">
       <div>
@@ -317,29 +329,58 @@ function VendorFields({ data, set, suggestion, existingReplacement }: { data: Re
           )}
         </div>
       </div>
+      <div className="rounded-md border border-blue-100 bg-blue-50/60 p-4">
+        <p className="mb-1 text-sm font-semibold text-slate-900">GPS ke estate</p>
+        {existingReplacement ? (
+          <p className="text-sm text-slate-700">
+            Unit yang dikirim ke estate sudah tercatat: <b>{existingReplacement}</b>. Tidak perlu diisi ulang.
+          </p>
+        ) : (
+          <>
+            <p className="mb-3 text-xs text-slate-600">Pilih sesuai flow warranty: GPS Kembali, GPS Beredar, atau Penggantian.</p>
+            <div className="space-y-2">
+              {OUTCOMES.map((o) => {
+                const disabled = o.value === "KEMBALI" && data.hasil === "TIDAK_DAPAT";
+                return (
+                  <label
+                    key={o.value}
+                    className={cn(
+                      "flex cursor-pointer gap-2.5 rounded-md border bg-white p-3 text-sm",
+                      outcome === o.value ? "border-blue-600 ring-1 ring-blue-600" : "border-slate-200",
+                      disabled && "cursor-not-allowed opacity-50",
+                    )}
+                  >
+                    <input type="radio" className="mt-0.5 accent-blue-700" disabled={disabled} checked={outcome === o.value} onChange={() => set("outcome", o.value)} />
+                    <span>
+                      <span className="font-medium text-slate-900">{o.label}</span>
+                      <span className="block text-xs text-slate-500">{o.hint}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {(outcome === "BEREDAR" || outcome === "BARU") && (
+              <div className="mt-3">
+                <Label required>{outcome === "BEREDAR" ? "IMEI unit dari stok region" : "IMEI unit baru"}</Label>
+                <Input inputMode="numeric" maxLength={15} value={String(data.replacementImei ?? "")} onChange={(e) => set("replacementImei", e.target.value)} placeholder="15 digit IMEI unit yang dikirim" />
+                <p className="mt-1 text-xs text-slate-500">
+                  {outcome === "BEREDAR"
+                    ? "Unit harus berasal dari stok region yang sama. Garansinya tetap mengikuti unit tersebut. No. aset pindah ke unit ini."
+                    : "IMEI belum boleh terdaftar. Garansi baru 1 tahun sejak hari ini. No. aset pindah ke unit ini."}
+                  {" "}Unit ikut QC OPTR → ROSIT → Asisten, lalu menjadi milik estate.
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
       {ws && ws !== "COVER" && (
         <div>
           <Label required>Biaya perbaikan / penggantian (Rp)</Label>
           <Input type="number" min={0} value={String(data.repairCost ?? "")} onChange={(e) => set("repairCost", e.target.value)} />
-          <p className="mt-1 text-xs text-slate-500">Dibebankan ke estate pengguna terakhir perangkat.</p>
+          <p className="mt-1 text-xs text-slate-500">{costNote}</p>
         </div>
       )}
-      <div className="rounded-md border border-blue-100 bg-blue-50/60 p-4">
-        <p className="mb-2 text-sm font-semibold text-slate-900">GPS pengganti ke estate</p>
-        {existingReplacement ? (
-          <p className="text-sm text-slate-700">
-            Unit pengganti sudah tercatat: <b>{existingReplacement}</b>. Tidak perlu diisi ulang.
-          </p>
-        ) : (
-          <>
-            <Label required>IMEI unit pengganti</Label>
-            <Input inputMode="numeric" maxLength={15} value={String(data.replacementImei ?? "")} onChange={(e) => set("replacementImei", e.target.value)} placeholder="15 digit IMEI unit yang dikirim" />
-            <p className="mt-1 text-xs text-slate-500">
-              Unit ini dikirim bersama laporan ke OPTR untuk QC, lalu menjadi milik estate setelah diterima. No. aset pindah ke IMEI ini; garansi baru 1 tahun sejak hari ini.
-            </p>
-          </>
-        )}
-      </div>
     </div>
   );
 }

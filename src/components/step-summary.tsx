@@ -1,5 +1,5 @@
 import type { CaseDetail } from "@/lib/case-service";
-import { toneOf, CHECKLISTS, DAMAGE_CATEGORIES, WARRANTY_LABEL, type ChecklistValue } from "@/lib/checklists";
+import { toneOf, CHECKLISTS, DAMAGE_CATEGORIES, OUTCOME_LABEL, WARRANTY_LABEL, type ChecklistValue } from "@/lib/checklists";
 import { fmtDateTime, fmtRupiah } from "@/lib/format";
 import { STAGE_LABEL, TRANSITIONS, type Action, type Stage } from "@/lib/workflow";
 import { roleLabel } from "@/lib/roles";
@@ -16,8 +16,9 @@ const DATA_LABEL: Record<string, string> = {
   sparepart: "Sparepart",
   damageCategory: "Kategori kerusakan",
   warrantyStatus: "Status warranty",
+  outcome: "Hasil ke estate",
   repairCost: "Biaya",
-  replacementImei: "IMEI pengganti",
+  replacementImei: "IMEI unit ke estate",
   receivedBy: "Diterima oleh",
   receivedAt: "Waktu penerimaan",
 };
@@ -28,6 +29,7 @@ function formatValue(key: string, v: unknown): string {
   if (key === "damageCategory") return DAMAGE_CATEGORIES.find((c) => c.value === v)?.label ?? String(v);
   if (key === "warrantyStatus") return WARRANTY_LABEL[v as keyof typeof WARRANTY_LABEL] ?? String(v);
   if (key === "repairCost") return fmtRupiah(Number(v));
+  if (key === "outcome") return OUTCOME_LABEL[v as keyof typeof OUTCOME_LABEL] ?? String(v);
   if (key === "receivedAt") return fmtDateTime(String(v));
   return String(v);
 }

@@ -1,7 +1,7 @@
 import type { CaseDetail } from "@/lib/case-service";
 import { fmtDate, fmtDateTime, fmtRupiah } from "@/lib/format";
 import { warrantyDaysLeft, warrantyEnd } from "@/lib/warranty";
-import { WARRANTY_LABEL } from "@/lib/checklists";
+import { OUTCOME_LABEL, WARRANTY_LABEL } from "@/lib/checklists";
 import { Badge, Card, CardHeader } from "./ui";
 
 export function DeviceCard({ c }: { c: CaseDetail }) {
@@ -42,6 +42,7 @@ export function WarrantyCard({ c }: { c: CaseDetail }) {
             {c.repairCost !== null && <span className="ml-2 text-slate-700">{fmtRupiah(c.repairCost)}</span>}
           </p>
         )}
+        {c.outcome && <p className="text-slate-700">Hasil: <Badge tone="blue">{OUTCOME_LABEL[c.outcome]}</Badge></p>}
       </div>
     </Card>
   );

@@ -2,19 +2,22 @@
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "public"."DeviceStatus" AS ENUM ('AKTIF', 'REPAIR', 'BACKUP', 'HILANG', 'DIGANTI_MENUNGGU', 'AFKIR');
+CREATE TYPE "DeviceStatus" AS ENUM ('AKTIF', 'REPAIR', 'BACKUP', 'HILANG', 'DIGANTI_MENUNGGU', 'AFKIR');
 
 -- CreateEnum
-CREATE TYPE "public"."DeviceKind" AS ENUM ('OPERASIONAL', 'BACKUP');
+CREATE TYPE "DeviceKind" AS ENUM ('OPERASIONAL', 'BACKUP');
 
 -- CreateEnum
-CREATE TYPE "public"."CaseStage" AS ENUM ('PENGECEKAN_AWAL', 'VERIFIKASI_ROSIT', 'PEMERIKSAAN_OPTR', 'PERBAIKAN_VENDOR', 'QC_OPTR', 'ROSIT_PASCA_QC', 'PENERIMAAN', 'SELESAI', 'SELESAI_DI_ESTATE');
+CREATE TYPE "CaseStage" AS ENUM ('PENGECEKAN_AWAL', 'VERIFIKASI_ROSIT', 'PEMERIKSAAN_OPTR', 'PERBAIKAN_VENDOR', 'QC_OPTR', 'ROSIT_PASCA_QC', 'PENERIMAAN', 'SELESAI', 'SELESAI_DI_ESTATE');
 
 -- CreateEnum
-CREATE TYPE "public"."WarrantyStatus" AS ENUM ('COVER', 'VOID', 'NO_WARRANTY');
+CREATE TYPE "WarrantyStatus" AS ENUM ('COVER', 'VOID', 'NO_WARRANTY');
+
+-- CreateEnum
+CREATE TYPE "CaseOutcome" AS ENUM ('KEMBALI', 'BEREDAR', 'BARU');
 
 -- CreateTable
-CREATE TABLE "public"."user" (
+CREATE TABLE "user" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "email" TEXT NOT NULL,
@@ -30,7 +33,7 @@ CREATE TABLE "public"."user" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."session" (
+CREATE TABLE "session" (
     "id" TEXT NOT NULL,
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "token" TEXT NOT NULL,
@@ -44,7 +47,7 @@ CREATE TABLE "public"."session" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."account" (
+CREATE TABLE "account" (
     "id" TEXT NOT NULL,
     "accountId" TEXT NOT NULL,
     "providerId" TEXT NOT NULL,
@@ -63,7 +66,7 @@ CREATE TABLE "public"."account" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."verification" (
+CREATE TABLE "verification" (
     "id" TEXT NOT NULL,
     "identifier" TEXT NOT NULL,
     "value" TEXT NOT NULL,
@@ -75,7 +78,7 @@ CREATE TABLE "public"."verification" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Region" (
+CREATE TABLE "Region" (
     "id" TEXT NOT NULL,
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -85,7 +88,7 @@ CREATE TABLE "public"."Region" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Estate" (
+CREATE TABLE "Estate" (
     "id" TEXT NOT NULL,
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -96,7 +99,7 @@ CREATE TABLE "public"."Estate" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Vendor" (
+CREATE TABLE "Vendor" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
 
@@ -104,12 +107,12 @@ CREATE TABLE "public"."Vendor" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Device" (
+CREATE TABLE "Device" (
     "id" TEXT NOT NULL,
     "imei" TEXT NOT NULL,
     "assetNo" TEXT,
-    "kind" "public"."DeviceKind" NOT NULL DEFAULT 'OPERASIONAL',
-    "status" "public"."DeviceStatus" NOT NULL DEFAULT 'AKTIF',
+    "kind" "DeviceKind" NOT NULL DEFAULT 'OPERASIONAL',
+    "status" "DeviceStatus" NOT NULL DEFAULT 'AKTIF',
     "backupCode" TEXT,
     "backupRegionId" TEXT,
     "ownerEstateId" TEXT,
@@ -126,7 +129,7 @@ CREATE TABLE "public"."Device" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."DeviceEvent" (
+CREATE TABLE "DeviceEvent" (
     "id" TEXT NOT NULL,
     "deviceId" TEXT NOT NULL,
     "caseId" TEXT,
@@ -137,7 +140,7 @@ CREATE TABLE "public"."DeviceEvent" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."BackupLoan" (
+CREATE TABLE "BackupLoan" (
     "id" TEXT NOT NULL,
     "deviceId" TEXT NOT NULL,
     "estateId" TEXT NOT NULL,
@@ -150,12 +153,12 @@ CREATE TABLE "public"."BackupLoan" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Case" (
+CREATE TABLE "Case" (
     "id" TEXT NOT NULL,
     "number" TEXT NOT NULL,
     "year" INTEGER NOT NULL,
     "seq" INTEGER NOT NULL,
-    "stage" "public"."CaseStage" NOT NULL DEFAULT 'PENGECEKAN_AWAL',
+    "stage" "CaseStage" NOT NULL DEFAULT 'PENGECEKAN_AWAL',
     "deviceId" TEXT NOT NULL,
     "replacementDeviceId" TEXT,
     "estateId" TEXT NOT NULL,
@@ -168,7 +171,8 @@ CREATE TABLE "public"."Case" (
     "isDraft" BOOLEAN NOT NULL DEFAULT true,
     "draftData" JSONB,
     "damageCategory" TEXT,
-    "warrantyStatus" "public"."WarrantyStatus",
+    "warrantyStatus" "WarrantyStatus",
+    "outcome" "CaseOutcome",
     "repairCost" INTEGER,
     "costEstateId" TEXT,
     "closedAt" TIMESTAMP(3),
@@ -179,10 +183,10 @@ CREATE TABLE "public"."Case" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."CaseStep" (
+CREATE TABLE "CaseStep" (
     "id" TEXT NOT NULL,
     "caseId" TEXT NOT NULL,
-    "stage" "public"."CaseStage" NOT NULL,
+    "stage" "CaseStage" NOT NULL,
     "actorId" TEXT NOT NULL,
     "checklist" JSONB,
     "notes" TEXT,
@@ -194,12 +198,12 @@ CREATE TABLE "public"."CaseStep" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."ActivityLog" (
+CREATE TABLE "ActivityLog" (
     "id" TEXT NOT NULL,
     "caseId" TEXT NOT NULL,
     "actorId" TEXT NOT NULL,
     "role" TEXT NOT NULL,
-    "stage" "public"."CaseStage" NOT NULL,
+    "stage" "CaseStage" NOT NULL,
     "description" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -207,7 +211,7 @@ CREATE TABLE "public"."ActivityLog" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Attachment" (
+CREATE TABLE "Attachment" (
     "id" TEXT NOT NULL,
     "caseId" TEXT NOT NULL,
     "stepId" TEXT,
@@ -222,7 +226,7 @@ CREATE TABLE "public"."Attachment" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."Notification" (
+CREATE TABLE "Notification" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
     "caseId" TEXT,
@@ -234,143 +238,143 @@ CREATE TABLE "public"."Notification" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "user_email_key" ON "public"."user"("email");
+CREATE UNIQUE INDEX "user_email_key" ON "user"("email");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "session_token_key" ON "public"."session"("token");
+CREATE UNIQUE INDEX "session_token_key" ON "session"("token");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Region_code_key" ON "public"."Region"("code");
+CREATE UNIQUE INDEX "Region_code_key" ON "Region"("code");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Estate_code_key" ON "public"."Estate"("code");
+CREATE UNIQUE INDEX "Estate_code_key" ON "Estate"("code");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Estate_asistenId_key" ON "public"."Estate"("asistenId");
+CREATE UNIQUE INDEX "Estate_asistenId_key" ON "Estate"("asistenId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Vendor_name_key" ON "public"."Vendor"("name");
+CREATE UNIQUE INDEX "Vendor_name_key" ON "Vendor"("name");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Device_imei_key" ON "public"."Device"("imei");
+CREATE UNIQUE INDEX "Device_imei_key" ON "Device"("imei");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Device_assetNo_key" ON "public"."Device"("assetNo");
+CREATE UNIQUE INDEX "Device_assetNo_key" ON "Device"("assetNo");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Device_backupCode_key" ON "public"."Device"("backupCode");
+CREATE UNIQUE INDEX "Device_backupCode_key" ON "Device"("backupCode");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Device_replacesId_key" ON "public"."Device"("replacesId");
+CREATE UNIQUE INDEX "Device_replacesId_key" ON "Device"("replacesId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Case_number_key" ON "public"."Case"("number");
+CREATE UNIQUE INDEX "Case_number_key" ON "Case"("number");
 
 -- CreateIndex
-CREATE INDEX "Case_stage_idx" ON "public"."Case"("stage");
+CREATE INDEX "Case_stage_idx" ON "Case"("stage");
 
 -- CreateIndex
-CREATE INDEX "Case_estateId_idx" ON "public"."Case"("estateId");
+CREATE INDEX "Case_estateId_idx" ON "Case"("estateId");
 
 -- CreateIndex
-CREATE INDEX "Case_regionId_idx" ON "public"."Case"("regionId");
+CREATE INDEX "Case_regionId_idx" ON "Case"("regionId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Case_year_seq_key" ON "public"."Case"("year", "seq");
+CREATE UNIQUE INDEX "Case_year_seq_key" ON "Case"("year", "seq");
 
 -- CreateIndex
-CREATE INDEX "CaseStep_caseId_stage_idx" ON "public"."CaseStep"("caseId", "stage");
+CREATE INDEX "CaseStep_caseId_stage_idx" ON "CaseStep"("caseId", "stage");
 
 -- CreateIndex
-CREATE INDEX "ActivityLog_caseId_idx" ON "public"."ActivityLog"("caseId");
+CREATE INDEX "ActivityLog_caseId_idx" ON "ActivityLog"("caseId");
 
 -- AddForeignKey
-ALTER TABLE "public"."user" ADD CONSTRAINT "user_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "public"."Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "user" ADD CONSTRAINT "user_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."session" ADD CONSTRAINT "session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "session" ADD CONSTRAINT "session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."account" ADD CONSTRAINT "account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "account" ADD CONSTRAINT "account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Region" ADD CONSTRAINT "Region_rositId_fkey" FOREIGN KEY ("rositId") REFERENCES "public"."user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Region" ADD CONSTRAINT "Region_rositId_fkey" FOREIGN KEY ("rositId") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Estate" ADD CONSTRAINT "Estate_regionId_fkey" FOREIGN KEY ("regionId") REFERENCES "public"."Region"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Estate" ADD CONSTRAINT "Estate_regionId_fkey" FOREIGN KEY ("regionId") REFERENCES "Region"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Estate" ADD CONSTRAINT "Estate_asistenId_fkey" FOREIGN KEY ("asistenId") REFERENCES "public"."user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Estate" ADD CONSTRAINT "Estate_asistenId_fkey" FOREIGN KEY ("asistenId") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Device" ADD CONSTRAINT "Device_backupRegionId_fkey" FOREIGN KEY ("backupRegionId") REFERENCES "public"."Region"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Device" ADD CONSTRAINT "Device_backupRegionId_fkey" FOREIGN KEY ("backupRegionId") REFERENCES "Region"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Device" ADD CONSTRAINT "Device_ownerEstateId_fkey" FOREIGN KEY ("ownerEstateId") REFERENCES "public"."Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Device" ADD CONSTRAINT "Device_ownerEstateId_fkey" FOREIGN KEY ("ownerEstateId") REFERENCES "Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Device" ADD CONSTRAINT "Device_userEstateId_fkey" FOREIGN KEY ("userEstateId") REFERENCES "public"."Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Device" ADD CONSTRAINT "Device_userEstateId_fkey" FOREIGN KEY ("userEstateId") REFERENCES "Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Device" ADD CONSTRAINT "Device_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "public"."Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Device" ADD CONSTRAINT "Device_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Device" ADD CONSTRAINT "Device_replacesId_fkey" FOREIGN KEY ("replacesId") REFERENCES "public"."Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Device" ADD CONSTRAINT "Device_replacesId_fkey" FOREIGN KEY ("replacesId") REFERENCES "Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."DeviceEvent" ADD CONSTRAINT "DeviceEvent_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "public"."Device"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "DeviceEvent" ADD CONSTRAINT "DeviceEvent_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "Device"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."DeviceEvent" ADD CONSTRAINT "DeviceEvent_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "DeviceEvent" ADD CONSTRAINT "DeviceEvent_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."BackupLoan" ADD CONSTRAINT "BackupLoan_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "public"."Device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "BackupLoan" ADD CONSTRAINT "BackupLoan_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "Device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."BackupLoan" ADD CONSTRAINT "BackupLoan_estateId_fkey" FOREIGN KEY ("estateId") REFERENCES "public"."Estate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "BackupLoan" ADD CONSTRAINT "BackupLoan_estateId_fkey" FOREIGN KEY ("estateId") REFERENCES "Estate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."BackupLoan" ADD CONSTRAINT "BackupLoan_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "BackupLoan" ADD CONSTRAINT "BackupLoan_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Case" ADD CONSTRAINT "Case_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "public"."Device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Case" ADD CONSTRAINT "Case_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "Device"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Case" ADD CONSTRAINT "Case_replacementDeviceId_fkey" FOREIGN KEY ("replacementDeviceId") REFERENCES "public"."Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Case" ADD CONSTRAINT "Case_replacementDeviceId_fkey" FOREIGN KEY ("replacementDeviceId") REFERENCES "Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Case" ADD CONSTRAINT "Case_estateId_fkey" FOREIGN KEY ("estateId") REFERENCES "public"."Estate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Case" ADD CONSTRAINT "Case_estateId_fkey" FOREIGN KEY ("estateId") REFERENCES "Estate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Case" ADD CONSTRAINT "Case_regionId_fkey" FOREIGN KEY ("regionId") REFERENCES "public"."Region"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Case" ADD CONSTRAINT "Case_regionId_fkey" FOREIGN KEY ("regionId") REFERENCES "Region"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Case" ADD CONSTRAINT "Case_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "public"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Case" ADD CONSTRAINT "Case_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."CaseStep" ADD CONSTRAINT "CaseStep_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CaseStep" ADD CONSTRAINT "CaseStep_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."CaseStep" ADD CONSTRAINT "CaseStep_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "public"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CaseStep" ADD CONSTRAINT "CaseStep_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."ActivityLog" ADD CONSTRAINT "ActivityLog_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ActivityLog" ADD CONSTRAINT "ActivityLog_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."ActivityLog" ADD CONSTRAINT "ActivityLog_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "public"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ActivityLog" ADD CONSTRAINT "ActivityLog_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Attachment" ADD CONSTRAINT "Attachment_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Attachment" ADD CONSTRAINT "Attachment_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Attachment" ADD CONSTRAINT "Attachment_stepId_fkey" FOREIGN KEY ("stepId") REFERENCES "public"."CaseStep"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Attachment" ADD CONSTRAINT "Attachment_stepId_fkey" FOREIGN KEY ("stepId") REFERENCES "CaseStep"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Attachment" ADD CONSTRAINT "Attachment_uploadedById_fkey" FOREIGN KEY ("uploadedById") REFERENCES "public"."user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Attachment" ADD CONSTRAINT "Attachment_uploadedById_fkey" FOREIGN KEY ("uploadedById") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."Notification" ADD CONSTRAINT "Notification_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "public"."Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Notification" ADD CONSTRAINT "Notification_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "Case"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

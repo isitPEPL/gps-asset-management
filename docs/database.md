@@ -130,6 +130,7 @@ erDiagram
     text regionId FK
     text reporterId FK
     WarrantyStatus warrantyStatus
+    CaseOutcome outcome
     int repairCost
     text costEstateId
     timestamp closedAt
@@ -214,7 +215,8 @@ Aturan hapus (`ON DELETE`, sesuai [`schema.sql`](schema.sql)):
 | `pemanen`, `damageType`, `chronology` | text | Isi Berita Acara |
 | `damageCategory` | text | HUMAN_ERROR / DEVICE_ERROR / LAINNYA (diisi vendor) |
 | `warrantyStatus` | enum | COVER / VOID / NO_WARRANTY (keputusan vendor) |
-| `repairCost`, `costEstateId` | int, text | Biaya Void/No Warranty & estate yang dibebankan |
+| `outcome` | enum `CaseOutcome` | KEMBALI / BEREDAR / BARU — hasil perbaikan vendor (GPS Kembali, GPS Beredar dari stok region, unit baru) |
+| `repairCost`, `costEstateId` | int, text | Biaya Void/No Warranty & estate yang dibebankan (pemilik / pengguna terakhir / estate kasus, mengikuti `outcome`) |
 | `closedAt` | timestamp | Terisi saat kasus ditutup |
 
 ### `CaseStep` — isian satu tahap
@@ -245,6 +247,7 @@ Aturan hapus (`ON DELETE`, sesuai [`schema.sql`](schema.sql)):
 | `DeviceStatus` | AKTIF, REPAIR, BACKUP, HILANG, DIGANTI_MENUNGGU, AFKIR |
 | `DeviceKind` | OPERASIONAL, BACKUP |
 | `WarrantyStatus` | COVER, VOID, NO_WARRANTY |
+| `CaseOutcome` | KEMBALI, BEREDAR, BARU |
 
 ---
 

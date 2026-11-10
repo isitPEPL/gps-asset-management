@@ -82,3 +82,10 @@ export const DAMAGE_CATEGORIES = [
 ];
 
 export const WARRANTY_LABEL = { COVER: "Warranty", VOID: "Void", NO_WARRANTY: "No Warranty" } as const;
+
+/** Hasil perbaikan vendor (foto flow warranty). */
+export const OUTCOME_LABEL = {
+  KEMBALI: "GPS Kembali · unit sama",
+  BEREDAR: "GPS Beredar · unit stok region",
+  BARU: "Penggantian · unit baru",
+} as const;

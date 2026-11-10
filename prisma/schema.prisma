@@ -226,6 +226,16 @@ enum WarrantyStatus {
   NO_WARRANTY
 }
 
+/// Hasil perbaikan vendor (foto flow warranty). Dipilih vendor per kasus.
+enum CaseOutcome {
+  /// GPS Kembali – Perbaikan: unit yang sama diperbaiki lalu kembali ke estate pemilik
+  KEMBALI
+  /// GPS Beredar – Perbaikan: estate menerima unit dari stok region; unit lama masuk stok setelah diperbaiki
+  BEREDAR
+  /// Penggantian: estate menerima unit baru (garansi baru 1 tahun)
+  BARU
+}
+
 model Case {
   id                  String          @id @default(cuid())
   /// GPS-{tahun}-{urut 3 digit}
@@ -257,6 +267,7 @@ model Case {
   // Hasil vendor (denormalisasi untuk dashboard)
   damageCategory      String?
   warrantyStatus      WarrantyStatus?
+  outcome             CaseOutcome?
   repairCost          Int?
   costEstateId        String?
 

@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **7 Nov 2026**, setelah commit `59ed65a` (tambal keamanan). Status: **Fase 1 & 2 selesai dan diuji, belum di-deploy, Fase 3 belum dikerjakan.**
+> Terakhir diperbarui: **10 Nov 2026** (revisi GPS Kembali/Beredar per kasus). Status: **Fase 1 & 2 selesai dan diuji, belum di-deploy, Fase 3 belum dikerjakan.**
 
 ---
 
@@ -109,13 +109,14 @@ PERBAIKAN_VENDOR → QC_OPTR ─Tidak lolos→ PERBAIKAN_VENDOR
 - Saran otomatis (vendor tetap memutuskan): Human Error → NO_WARRANTY; Device Error + masih garansi → COVER; Device Error + habis → VOID.
 - Void/No Warranty: vendor langsung kerjakan & catat biaya (tanpa persetujuan OPTR — *default*), dibebankan ke **estate pengguna terakhir**.
 
-**Model GPS Beredar** (diputuskan 7 Nov dari ingatan user tentang info senior)
-- GPS berpindah antar-estate **hanya dalam region yang sama**. Garansi melekat ke IMEI.
-- **Dua jenis backup:**
-  1. **Backup ROSIT** (`BCK-ROS-xxx`, halaman Stok Backup): pinjaman sementara di awal (saat unit dibawa ke OPTR/vendor); otomatis kembali ke stok saat kasus ditutup.
-  2. **Unit pengganti vendor**: vendor **selalu** mengetik IMEI pengganti secara **manual** (wajib) di form Perbaikan Vendor; unit ikut jalur QC→ROSIT→Asisten dan menjadi milik estate (No. aset pindah ke IMEI baru, garansi baru 1 tahun).
-- IMEI lama → status `DIGANTI_MENUNGGU`; OPTR memutuskan **Masuk stok backup** (dapat kode BCK baru, region asal) / **Afkir** / **Hilang**.
-- Vendor **tidak** memakai halaman Stok Backup.
+**GPS Kembali & GPS Beredar = dua kasus berbeda** (revisi 10 Nov, mengikuti foto flow warranty — tabel lengkap di `docs/keputusan.md`)
+- Vendor memilih hasil per kasus (`Case.outcome`, *default — senior belum memastikan siapa yang memilih*):
+  - `KEMBALI`: unit yang sama diperbaiki dan kembali; biaya Void → estate **pemilik**.
+  - `BEREDAR`: unit dari **stok region yang sama** (IMEI diketik manual, divalidasi: harus BACKUP di region kasus dan tidak dipinjam ROSIT); garansi melekat ke unit; biaya → estate **pengguna terakhir**.
+  - `BARU`: unit baru (IMEI belum terdaftar), garansi baru 1 tahun; biaya → estate kasus.
+- `BEREDAR`/`BARU`: unit ikut QC→ROSIT→Asisten, No. aset dan kepemilikan pindah ke unit itu; IMEI lama → `DIGANTI_MENUNGGU`, lalu OPTR memilih **Masuk stok** (kode BCK baru) / **Afkir** / **Hilang**.
+- **Backup ROSIT** (`BCK-ROS-xxx`, halaman Stok Backup) tetap: pinjaman sementara di awal, otomatis kembali saat kasus ditutup. Vendor tidak memakai halaman Stok Backup.
+- GPS hanya berpindah dalam region yang sama. Garansi melekat ke IMEI.
 
 **Lain-lain (default, menunggu senior)**: nomor kasus `GPS-{tahun}-{urut 3 digit}`; master data via seed + OPTR punya Kelola User & Import CSV.
 
@@ -127,7 +128,7 @@ PERBAIKAN_VENDOR → QC_OPTR ─Tidak lolos→ PERBAIKAN_VENDOR
 prisma/schema.prisma        15 tabel (lihat docs/database.md). previewFeatures relationJoins.
 prisma/seed.ts              Data demo: 3 region, 5 estate, 100 GPS + 10 backup, 9 akun, 10 kasus contoh
                             (kasus dijalankan lewat TRANSITIONS agar konsisten; ada unit pengganti & pinjaman backup).
-prisma/migrations/          1 migrasi: 20261106154436_init (sama persis dengan skema sekarang).
+prisma/migrations/          2 migrasi: 20261106154436_init, 20261110151113_case_outcome (enum CaseOutcome + kolom Case.outcome).
 src/lib/
   workflow.ts               STATE MACHINE: STAGES, STAGE_OWNER, TRANSITIONS, nextStage(). Sumber kebenaran alur.
   checklists.ts             Item checklist per tahap (dari mockup) + jenis/kategori kerusakan.
@@ -187,7 +188,8 @@ Pola penting:
 - **Stok Backup** (mockup hal. 17–18): kartu stok, kolom Region, "Kasus yang butuh backup", popup Kirim GPS + toast sukses, Catat kembali, auto-return saat kasus ditutup.
 - **Database GPS** (hal. 13): cari/filter, jumlah per status, sisa garansi, penanda "(beredar)", panel riwayat perangkat di bawah IMEI terpilih, tautan IMEI pengganti/digantikan.
 - **Keputusan IMEI lama** (OPTR): stok / afkir / hilang.
-- **IMEI pengganti vendor wajib** (kecuali sudah ada dari putaran QC sebelumnya).
+- **Hasil perbaikan vendor 3 pilihan** (GPS Kembali / GPS Beredar dari stok region / unit baru) dengan validasi IMEI dan pembebanan biaya per hasil (revisi 10 Nov, migrasi `case_outcome`).
+- **Database GPS UX**: klik baris untuk memilih, indikator Memuat, scroll otomatis ke riwayat, label "Dipilih ↓", tombol Kembali ke daftar / Tutup.
 - **Tambah perangkat & Import CSV** (OPTR; template bisa diunduh; error per baris).
 - **Kelola User** (OPTR): tambah akun, reset password.
 
@@ -234,16 +236,13 @@ Pola penting:
 
 ---
 
-## 9. Pertanyaan terbuka untuk senior (tidak menghambat)
+## 9. Pertanyaan terbuka untuk senior
 
-1. Konfirmasi model **GPS Beredar** + dua jenis backup (§4) sudah benar.
-2. Void / No Warranty perlu persetujuan biaya OPTR? (sekarang: tidak)
-3. Format nomor kasus `GPS-2026-014` sudah sesuai?
-4. Siapa yang mengelola master data; boleh minta data asli region/estate/IMEI (Excel → bisa diimport lewat CSV)?
-5. Database/server apa yang dipakai perusahaan; boleh data di cloud (Mumbai/Singapore)?
-6. IMEI lama yang diganti vendor: keputusan Stok/Afkir/Hilang oleh OPTR sudah tepat?
-
----
+Daftar lengkap (15 pertanyaan, prioritas di atas) ada di `docs/keputusan.md` → "Pertanyaan untuk senior". Paling penting:
+1. **Siapa yang menentukan per kasus: GPS Kembali / GPS Beredar / Penggantian** (sekarang vendor).
+2. Void / No Warranty perlu persetujuan biaya OPTR?
+3. Dashboard Monitoring: siapa yang melihat, grafik apa?
+4. Data asli (region, estate, user, IMEI) dalam Excel.
 
 ## 10. Masalah / keterbatasan yang diketahui
 
@@ -260,7 +259,7 @@ Pola penting:
 | 9 | Belum ada rate limit kustom / 2FA / reset password via email | Cukup untuk prototipe | Tim IT untuk produksi |
 | 10 | Mode demo (`NEXT_PUBLIC_DEMO_MODE=true`) menampilkan akun & password demo di halaman login | Wajar untuk demo | Set `false` untuk pemakaian sungguhan |
 | 11 | Layout mobile dasar (sidebar jadi menu horizontal) | Belum dioptimasi penuh | Cek bila asisten memakai HP di lapangan |
-| 12 | Seed: kasus yang melewati vendor semuanya `COVER` → query biaya (q13) kosong | Data demo kurang variatif | Tambah kasus Void contoh saat Fase 3 dashboard biaya |
+| 12 | Seed sudah memuat ketiga hasil: 005 KEMBALI, 006 BEREDAR + Void Rp850.000, 007 BARU | – | – |
 | 13 | Diagram ERD di chat sempat "putih di atas putih" | Hanya tampilan widget chat | Pakai `docs/database.md` (GitHub merender mermaid) |
 | 14 | Proyek di folder **OneDrive** | `node_modules` ikut tersinkron, kadang lambat/lock file | Opsional pindah ke folder non-OneDrive |
 
@@ -271,7 +270,8 @@ Pola penting:
 - Hosting dipilih: Vercel (gratis) + Supabase (gratis); kode dibuat portable (Prisma, auth & storage tidak terkunci Supabase).
 - ROSIT bisa banyak region (bukan satu). REGMIS = ROSIT dengan label berbeda.
 - SLA dibatalkan oleh senior. Notifikasi in-app saja.
-- Q28 GPS Kembali vs Beredar → user memilih **Beredar**; batas region sama (sesuai foto); stok dikelola sesuai pemahaman final "dua jenis backup" (ROSIT untuk pinjaman, vendor input IMEI manual).
+- Q28 GPS Kembali vs Beredar → awalnya dipilih Beredar saja; **10 Nov direvisi: keduanya dua kasus berbeda** (ikuti foto flow warranty). Q43 vendor memilih per kasus (default, belum pasti), Q44 IMEI stok divalidasi per region, Q45 backup ROSIT tetap, Q46 biaya unit baru → estate kasus.
 - Vendor **tidak** memilih unit dari daftar stok (user menolak usulan itu) — input IMEI manual.
 - Tenggat demo: sekitar 1 minggu sejak 6 Nov 2026, "secepatnya".
 - User bertanya cara run dari cmd → sudah dijelaskan (§3).
+- Dev server: jangan jalankan dua `npm run dev` dari folder yang sama (berbagi `.next` → error EPERM / 500). Bila rusak: hentikan server, hapus `.next`, jalankan ulang.
