@@ -74,9 +74,15 @@ Akun demo (password `demo12345`): `asisten.sbne@demo.local`, `rosit@demo.local` 
 
 ## Deploy ke Vercel
 
-1. Import repo ini di Vercel.
-2. Isi semua variabel dari `.env.example` di Project → Settings → Environment Variables (`BETTER_AUTH_URL` = URL Vercel).
-3. Jalankan migrasi ke database produksi dari lokal: `npm run db:deploy` lalu `npm run db:seed`.
+Online di **https://smart-optr-gps-tracker.vercel.app** (region `bom1`, cron harian anti-pause Supabase).
+
+```bash
+npx vercel deploy --prod --yes      # deploy versi terbaru dari folder ini
+npx vercel env ls production        # lihat variabel produksi
+npm run db:deploy                   # jalankan migrasi baru ke database
+```
+
+Semua variabel di `.env.example` harus ada di Vercel (production), dengan `BETTER_AUTH_URL` = URL produksi. Detail: [HANDOFF.md](HANDOFF.md) §8.1.
 
 ## Fase pengerjaan
 

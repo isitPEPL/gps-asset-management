@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **10 Nov 2026** (revisi GPS Kembali/Beredar per kasus). Status: **Fase 1 & 2 selesai dan diuji, belum di-deploy, Fase 3 belum dikerjakan.**
+> Terakhir diperbarui: **10 Nov 2026** (revisi GPS Kembali/Beredar per kasus + deploy ke Vercel). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
 
 ---
 
@@ -11,7 +11,8 @@
 - Dibangun dari mockup Figma (PDF) milik user. Tujuan: **prototipe untuk memberi gambaran ke senior**; bila terlalu besar akan diserahkan ke tim IT perusahaan.
 - Stack: **Next.js 15 + TypeScript + Prisma + PostgreSQL (Supabase) + Better Auth + Tailwind**, rencana hosting **Vercel**.
 - Repo: **https://github.com/isitPEPL/smart-optr-gps-tracker** (private, branch `main`).
-- Langkah berikutnya yang tertunda: **deploy ke Vercel** dan/atau **Fase 3** (lihat §8).
+- **Online:** https://smart-optr-gps-tracker.vercel.app (deploy manual via `npx vercel deploy --prod --yes`, lihat §8.1).
+- Langkah berikutnya: **Fase 3** (lihat §8.2).
 
 ---
 
@@ -218,14 +219,20 @@ Pola penting:
 
 ## 8. Yang AKAN dibuat (belum dikerjakan)
 
-### 8.1 Deploy ke Vercel (tertunda atas permintaan user "nanti dulu")
-1. User login https://vercel.com dengan akun GitHub `isitPEPL`, **Import** repo `smart-optr-gps-tracker`.
-2. Isi Environment Variables = semua isi `.env`, tapi `BETTER_AUTH_URL` = URL Vercel (mis. `https://smart-optr-gps-tracker.vercel.app`). `NEXT_PUBLIC_DEMO_MODE=true` untuk demo.
-3. Build command default (`npm run build` sudah menjalankan `prisma generate`). Region otomatis `bom1` dari `vercel.json`.
-4. Database produksi = DB Supabase yang sama (sudah dimigrasi & di-seed). Migrasi baru: jalankan `npm run db:deploy` dari laptop.
-5. **Tambahkan cron anti-pause Supabase**: route `src/app/api/cron/keepalive/route.ts` (query `SELECT 1`, cek header `Authorization: Bearer ${CRON_SECRET}`) + `"crons": [{ "path": "/api/cron/keepalive", "schedule": "0 3 * * *" }]` di `vercel.json` + env `CRON_SECRET`.
-6. Uji login & satu alur di URL produksi.
-- Catatan: Vercel Hobby **non-komersial** — cukup untuk demo; untuk operasional resmi pindah ke Pro atau server perusahaan.
+### 8.1 Deploy ke Vercel — ✅ SELESAI (10 Nov 2026)
+- **URL produksi: https://smart-optr-gps-tracker.vercel.app** (Vercel akun `isitpepl`, team/scope `pepl4`, paket Hobby, region fungsi `bom1`).
+- Diuji di produksi: login, dashboard 4 role, ganti role demo (~1 dtk), buat laporan + upload foto + kirim ke ROSIT (halaman ~1,3 dtk), endpoint cron (401 tanpa kunci, OK dengan kunci).
+- Env production (11): `DATABASE_URL` (connection_limit=1), `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://smart-optr-gps-tracker.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET`, `NEXT_PUBLIC_DEMO_MODE=true`, `DEMO_PASSWORD`, `SEED_PASSWORD`, `CRON_SECRET`. Diunggah dari `.env` lewat CLI (nilai tidak pernah ditulis di chat).
+- **Cron anti-pause** aktif: `vercel.json` → `/api/cron/keepalive` setiap hari 03:00 UTC (10:00 WIB), dilindungi `CRON_SECRET`.
+- **Git belum tersambung ke Vercel** (Vercel GitHub App belum diberi akses ke repo private) → push ke GitHub **tidak** otomatis deploy. Cara deploy sekarang, dari folder proyek:
+  ```cmd
+  npx vercel deploy --prod --yes
+  ```
+  Opsional (dilakukan user): Vercel dashboard → project → Settings → Git → Connect Git Repository → izinkan Vercel GitHub App mengakses `isitPEPL/smart-optr-gps-tracker`; setelah itu setiap push ke `main` otomatis deploy.
+- Ubah env: `npx vercel env add NAMA production` (lalu deploy ulang). Lihat daftar: `npx vercel env ls production`.
+- Migrasi DB baru: jalankan `npm run db:deploy` dari laptop (DB produksi = DB Supabase yang sama dengan lokal).
+- ⚠️ Lokal dan produksi **memakai database yang sama** → `npm run db:seed` di laptop juga mereset data di situs online.
+- Vercel Hobby **non-komersial** — cukup untuk demo; untuk operasional resmi pindah ke Pro atau server perusahaan.
 
 ### 8.2 Fase 3
 - **Dashboard Monitoring** (mockup hal. 19) untuk OPTR & ROSIT: kartu KPI, grafik **Kasus per tahap**, **Tren kerusakan per bulan**, **Kerusakan per jenis**, **Status unit** (Aktif/Repair/Backup/Hilang), ringkasan per estate, **total biaya per estate** (query siap di `docs/queries.sql` q13–q14). **Tanpa widget SLA.** Asisten & Vendor tetap dashboard sederhana. Perlu library grafik (mis. Recharts) — cek kompatibilitas Node 22.11.

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # crash dump Git Bash
 *.stackdump
+
+.vercel
+.env*
