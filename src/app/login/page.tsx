@@ -22,8 +22,8 @@ export default async function LoginPage() {
                   <span className="inline-block w-24 font-medium">{a.label}</span> {a.email}
                 </li>
               ))}
-              <li><span className="inline-block w-24 font-medium">REGMIS</span> regmis@demo.local</li>
-              <li><span className="inline-block w-24 font-medium">Asisten lain</span> asisten.sbke@ / asisten.kile@ / asisten.mrbe@ / asisten.pske@demo.local</li>
+              <li><span className="inline-block w-24 font-medium">Asisten lain</span> asisten.[kode estate]@demo.local, mis. asisten.tswe@</li>
+              <li><span className="inline-block w-24 font-medium">ROSIT lain</span> rosit.[region]@demo.local, mis. rosit.babel@, rosit.kalteng5@</li>
             </ul>
           </div>
         )}

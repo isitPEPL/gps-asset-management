@@ -44,6 +44,7 @@ export type NewDeviceInput = {
   estateCode?: string;
   regionCode?: string;
   pemanen?: string;
+  division?: string;
   installDate?: string;
   warrantyStart?: string;
 };
@@ -77,7 +78,7 @@ async function createDeviceTx(tx: Tx, actor: CurrentUser, input: NewDeviceInput)
   const d = await tx.device.create({
     data: {
       imei, assetNo, kind: "OPERASIONAL", status: "AKTIF", ownerEstateId: estate.id, userEstateId: estate.id,
-      pemanen: input.pemanen?.trim() || null, vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
+      pemanen: input.pemanen?.trim() || null, division: input.division?.trim().toUpperCase() || null, vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
     },
   });
   await tx.deviceEvent.create({ data: { deviceId: d.id, occurredAt: install ?? new Date(), description: `Instalasi ${estate.code} · perangkat aktif.` } });
@@ -91,7 +92,7 @@ export async function createDevice(actor: CurrentUser, input: NewDeviceInput) {
 
 /**
  * Import CSV. Header (urutan bebas, pemisah koma atau titik koma):
- * imei, no_aset, jenis (OPERASIONAL/BACKUP), estate, region, pemanen, tgl_install, tgl_garansi
+ * imei, no_aset, jenis (OPERASIONAL/BACKUP), estate, divisi, region, pemanen, tgl_install, tgl_garansi
  */
 export async function importDevices(actor: CurrentUser, csv: string): Promise<{ created: number; errors: string[] }> {
   requireRole(actor, ["OPTR"]);
@@ -122,6 +123,7 @@ export async function importDevices(actor: CurrentUser, csv: string): Promise<{ 
           estateCode: col(row, "estate"),
           regionCode: col(row, "region"),
           pemanen: col(row, "pemanen"),
+          division: col(row, "divisi", "division"),
           installDate: col(row, "tgl_install", "install"),
           warrantyStart: col(row, "tgl_garansi", "garansi"),
         }),
@@ -196,5 +198,32 @@ export async function returnBackup(actor: CurrentUser, loanId: string) {
     await tx.backupLoan.update({ where: { id: loan.id }, data: { returnedAt: new Date() } });
     await tx.deviceEvent.create({ data: { deviceId: loan.deviceId, caseId: loan.caseId, description: `Kembali dari ${loan.estate.code} ke stok ROSIT.` } });
     return { code: loan.device.backupCode ?? loan.device.imei };
+  });
+}
+
+export type DeviceEditInput = { assetNo?: string; division?: string; installDate?: string; warrantyStart?: string };
+
+/** OPTR melengkapi data perangkat (mis. tanggal beli dari data aset). */
+export async function updateDevice(actor: CurrentUser, deviceId: string, input: DeviceEditInput) {
+  requireRole(actor, ["OPTR"]);
+  await prisma.$transaction(async (tx) => {
+    const d = await tx.device.findUnique({ where: { id: deviceId } });
+    if (!d) throw new WorkflowError("Perangkat tidak ditemukan.");
+    const assetNo = input.assetNo?.trim() || null;
+    if (assetNo && assetNo !== d.assetNo && (await tx.device.findUnique({ where: { assetNo } }))) throw new WorkflowError(`No. aset ${assetNo} sudah dipakai perangkat lain.`);
+    const installDate = input.installDate ? parseDate(input.installDate) : null;
+    const warrantyStart = input.warrantyStart ? parseDate(input.warrantyStart) : null;
+    if (input.installDate && !installDate) throw new WorkflowError("Tanggal install tidak valid.");
+    if (input.warrantyStart && !warrantyStart) throw new WorkflowError("Tanggal beli / mulai garansi tidak valid.");
+    await tx.device.update({
+      where: { id: d.id },
+      data: { assetNo, division: input.division?.trim().toUpperCase() || null, installDate, warrantyStart },
+    });
+    const changes = [
+      assetNo !== d.assetNo && `No. aset: ${d.assetNo ?? "-"} → ${assetNo ?? "-"}`,
+      (warrantyStart?.getTime() ?? null) !== (d.warrantyStart?.getTime() ?? null) && `tanggal garansi diisi/diubah`,
+      (installDate?.getTime() ?? null) !== (d.installDate?.getTime() ?? null) && `tanggal install diisi/diubah`,
+    ].filter(Boolean);
+    if (changes.length) await tx.deviceEvent.create({ data: { deviceId: d.id, description: `OPTR (${actor.name}) memperbarui data: ${changes.join(", ")}.` } });
   });
 }

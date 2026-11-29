@@ -40,7 +40,7 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Informasi kasus" right={<StageBadge stage={stage} isDraft={c.isDraft} />} />
+            <CardHeader title="Informasi kasus" right={<span className="flex gap-2">{c.isImported && <Badge tone="info">Data impor</Badge>}<StageBadge stage={stage} isDraft={c.isDraft} /></span>} />
             <div className="grid gap-x-6 gap-y-1.5 p-5 text-sm sm:grid-cols-2">
               <Info k="Nomor kasus" v={c.number} />
               <Info k="IMEI utama" v={c.device.imei} />
@@ -49,7 +49,9 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
               <Info k="Estate / Region" v={`${c.estate.code} · ${c.region.code}`} />
               <Info k="Pelapor" v={c.reporter.name} />
               <Info k="Pemanen" v={c.pemanen ?? "-"} />
+              <Info k="Divisi" v={(c.replacementDevice ?? c.device).division ?? "-"} />
               <Info k="Kerusakan" v={c.damageType ?? "-"} />
+              {c.isImported && c.chronology && <p className="col-span-full mt-1 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">{c.chronology}</p>}
               <Info k="Dilaporkan" v={fmtDateTime(c.reportedAt)} />
               <Info k="Vendor" v={`${c.device.vendor?.name ?? "-"} · Instalasi ${fmtDate(c.device.installDate)}`} />
               {c.closedAt && <Info k="Ditutup" v={fmtDateTime(c.closedAt)} />}
@@ -67,7 +69,8 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
             <ol className="divide-y divide-slate-100">
               {timeline.map((s) => {
                 const current = s === stage;
-                const done = !current && (doneStages.has(s) || isFinal(stage));
+                // Tahap sebelum tahap aktif dianggap sudah dilewati (juga untuk kasus hasil impor tanpa isian).
+                const done = !current && (doneStages.has(s) || isFinal(stage) || timeline.indexOf(s) < timeline.indexOf(stage));
                 const step = lastStepAt(s);
                 const role = STAGE_OWNER[s];
                 return (

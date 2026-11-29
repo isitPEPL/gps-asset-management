@@ -82,6 +82,7 @@ CREATE TABLE "Region" (
     "id" TEXT NOT NULL,
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "psm" TEXT,
     "rositId" TEXT,
 
     CONSTRAINT "Region_pkey" PRIMARY KEY ("id")
@@ -118,6 +119,8 @@ CREATE TABLE "Device" (
     "ownerEstateId" TEXT,
     "userEstateId" TEXT,
     "pemanen" TEXT,
+    "division" TEXT,
+    "ownership" TEXT,
     "vendorId" TEXT,
     "installDate" TIMESTAMP(3),
     "warrantyStart" TIMESTAMP(3),
@@ -169,6 +172,7 @@ CREATE TABLE "Case" (
     "chronology" TEXT,
     "reportedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "isDraft" BOOLEAN NOT NULL DEFAULT true,
+    "isImported" BOOLEAN NOT NULL DEFAULT false,
     "draftData" JSONB,
     "damageCategory" TEXT,
     "warrantyStatus" "WarrantyStatus",

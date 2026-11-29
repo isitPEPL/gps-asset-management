@@ -7,13 +7,14 @@ import { NEEDS_BACKUP_STAGES } from "./device-service";
 export const DEVICE_PAGE_SIZE = 15;
 const STATUSES: DeviceStatus[] = ["AKTIF", "REPAIR", "BACKUP", "HILANG", "DIGANTI_MENUNGGU", "AFKIR"];
 
-export type DeviceFilters = { q?: string; estate?: string; region?: string; status?: DeviceStatus; page: number; imei?: string };
+export type DeviceFilters = { q?: string; psm?: string; estate?: string; region?: string; status?: DeviceStatus; page: number; imei?: string };
 
 export function parseDeviceFilters(sp: Record<string, string | string[] | undefined>): DeviceFilters {
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : undefined);
   const status = one("status") as DeviceStatus | undefined;
   return {
     q: one("q") || undefined,
+    psm: one("psm") || undefined,
     estate: one("estate") || undefined,
     region: one("region") || undefined,
     status: status && STATUSES.includes(status) ? status : undefined,
@@ -24,9 +25,10 @@ export function parseDeviceFilters(sp: Record<string, string | string[] | undefi
 
 function deviceWhere(user: CurrentUser, f: DeviceFilters): Prisma.DeviceWhereInput {
   const and: Prisma.DeviceWhereInput[] = [deviceScope(user)];
-  if (f.q) and.push({ OR: [{ imei: { contains: f.q } }, { assetNo: { contains: f.q, mode: "insensitive" } }, { backupCode: { contains: f.q, mode: "insensitive" } }] });
+  if (f.q) and.push({ OR: [{ imei: { contains: f.q } }, { assetNo: { contains: f.q, mode: "insensitive" } }, { division: { contains: f.q, mode: "insensitive" } }, { pemanen: { contains: f.q, mode: "insensitive" } }, { backupCode: { contains: f.q, mode: "insensitive" } }] });
   if (f.estate) and.push({ OR: [{ userEstate: { code: f.estate } }, { ownerEstate: { code: f.estate } }] });
   if (f.region) and.push({ OR: [{ userEstate: { region: { code: f.region } } }, { backupRegion: { code: f.region } }] });
+  if (f.psm) and.push({ OR: [{ userEstate: { region: { psm: f.psm } } }, { backupRegion: { psm: f.psm } }] });
   if (f.status) and.push({ status: f.status });
   return { AND: and };
 }

@@ -47,3 +47,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# data perusahaan (jangan di-commit)
+*.csv

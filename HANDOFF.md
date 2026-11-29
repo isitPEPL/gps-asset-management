@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **10 Nov 2026** (revisi GPS Kembali/Beredar per kasus + deploy ke Vercel). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
+> Terakhir diperbarui: **29 Nov 2026** (data dummy diganti data asli GPS SSH, nama pemanen disamarkan). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
 
 ---
 
@@ -73,11 +73,12 @@ npm run dev            :: http://localhost:3000
 | `npm run typecheck` / `npm run lint` | cek TypeScript / ESLint |
 | `npm run db:migrate` | buat & jalankan migrasi baru (dev) |
 | `npm run db:deploy` | jalankan migrasi ke DB (produksi) |
-| `npm run db:seed` | **hapus semua data** lalu isi data demo |
+| `npm run db:seed` / `npm run db:import` | **hapus semua data** lalu impor data asli dari `../db_gps_ssh.csv` (±1,5 menit). Tambah `-- --dry-run` di `npx tsx prisma/import-ssh.ts ../db_gps_ssh.csv --dry-run` untuk ringkasan saja |
+| `npm run db:seed:dummy` | hapus semua data lalu isi data dummy lama (tidak dipakai lagi) |
 | `npm run db:studio` | lihat/edit tabel di browser |
 
-**Akun demo** (password `demo12345`): `asisten.sbne@demo.local` (+ `asisten.sbke@`, `asisten.kile@`, `asisten.mrbe@`, `asisten.pske@`), `rosit@demo.local` (ROSIT, JAMBI 1 + JAMBI 2), `regmis@demo.local` (REGMIS, RIAU 1), `optr@demo.local`, `vendor@demo.local`.
-Tombol **"Tampilan peran (demo)"** di header berganti ke akun demo role lain (Asisten = SBNE).
+**Akun** (semua password `demo12345`, dibuat oleh import data asli): `optr@demo.local`, `vendor@demo.local`, `asisten.[kode estate]@demo.local` (73 akun, mis. `asisten.smse@`), `rosit.[region tanpa spasi]@demo.local` (17 akun, mis. `rosit.sumsel1@`, `rosit.kalteng5@`).
+Tombol **"Tampilan peran (demo)"** memakai `asisten.smse@` dan `rosit.sumsel1@` (fallback: akun pertama dengan role tsb).
 
 ---
 
@@ -127,9 +128,11 @@ PERBAIKAN_VENDOR → QC_OPTR ─Tidak lolos→ PERBAIKAN_VENDOR
 
 ```
 prisma/schema.prisma        15 tabel (lihat docs/database.md). previewFeatures relationJoins.
-prisma/seed.ts              Data demo: 3 region, 5 estate, 100 GPS + 10 backup, 9 akun, 10 kasus contoh
+prisma/import-ssh.ts        IMPOR DATA ASLI dari db_gps_ssh.csv (Q47–Q52): akun placeholder, PSM/region/estate/divisi,
+                            3.419 GPS, 408 kasus impor, riwayat. Nama pemanen disamarkan.
+prisma/seed.ts              (lama) data dummy: 3 region, 5 estate, 100 GPS + 10 backup, 9 akun, 10 kasus contoh
                             (kasus dijalankan lewat TRANSITIONS agar konsisten; ada unit pengganti & pinjaman backup).
-prisma/migrations/          2 migrasi: 20261106154436_init, 20261110151113_case_outcome (enum CaseOutcome + kolom Case.outcome).
+prisma/migrations/          3 migrasi: init, case_outcome (Case.outcome), real_data_fields (Region.psm, Device.division, Device.ownership, Case.isImported).
 src/lib/
   workflow.ts               STATE MACHINE: STAGES, STAGE_OWNER, TRANSITIONS, nextStage(). Sumber kebenaran alur.
   checklists.ts             Item checklist per tahap (dari mockup) + jenis/kategori kerusakan.
@@ -209,6 +212,13 @@ Pola penting:
 
 ---
 
+### Data asli (29 Nov 2026)
+- Data dummy **diganti** data asli `db_gps_ssh.csv` (di folder induk, **tidak di-commit**): 17 region / 6 PSM, 73 estate, 84 divisi, 3.419 GPS (Aktif 3.224 · Repair 106 · Afkir 76 · Hilang 13), 408 kasus impor (302 selesai, 106 aktif), 92 akun placeholder.
+- **Nama pemanen disamarkan** (`Pemanen SMSE-0006`); diverifikasi tidak ada nama asli di DB.
+- Fitur baru: kolom Divisi/Pemanen/Kepemilikan + filter PSM + cari divisi/pemanen di Database GPS, badge Afkir, **Edit perangkat** (OPTR: No. aset, divisi, tgl install, tgl beli/garansi), **Edit user** (nama/email), label "Data impor" + kronologi di Detail Kasus, timeline menandai tahap sebelum tahap aktif sebagai selesai.
+- Perbaikan: Vendor kini melihat kasus impor (cakupan vendor = step SEND_TO_VENDOR **atau** tahap Vendor/QC/ROSIT pasca-QC **atau** kasus impor yang punya log vendor).
+- Diuji: dashboard 3 role dengan data asli, riwayat perangkat impor, Vendor melanjutkan kasus impor → QC OPTR.
+
 ## 7. Status git
 
 - Branch `main`, semua sudah di-push. Commit terakhir: `59ed65a` (+ commit handoff ini).
@@ -266,7 +276,9 @@ Daftar lengkap (15 pertanyaan, prioritas di atas) ada di `docs/keputusan.md` →
 | 9 | Belum ada rate limit kustom / 2FA / reset password via email | Cukup untuk prototipe | Tim IT untuk produksi |
 | 10 | Mode demo (`NEXT_PUBLIC_DEMO_MODE=true`) menampilkan akun & password demo di halaman login | Wajar untuk demo | Set `false` untuk pemakaian sungguhan |
 | 11 | Layout mobile dasar (sidebar jadi menu horizontal) | Belum dioptimasi penuh | Cek bila asisten memakai HP di lapangan |
-| 12 | Seed sudah memuat ketiga hasil: 005 KEMBALI, 006 BEREDAR + Void Rp850.000, 007 BARU | – | – |
+| 12 | Data asli: garansi semua perangkat kosong; Stok Backup kosong; kasus impor tidak punya checklist/foto/biaya | Saran warranty & grafik biaya belum bermakna | Minta tanggal beli per IMEI; tambahkan unit backup asli |
+| 15 | `npm run db:seed` sekarang **mengimpor ulang data asli** (menghapus kasus yang dibuat di aplikasi) | Data kerja hilang bila dijalankan | Jangan jalankan setelah aplikasi dipakai; ⚠️ DB yang sama dipakai situs online |
+| 16 | File CSV data perusahaan ada di folder induk (OneDrive) | Data sensitif | Jangan di-commit / dibagikan; `*.csv` sudah di `.gitignore` |
 | 13 | Diagram ERD di chat sempat "putih di atas putih" | Hanya tampilan widget chat | Pakai `docs/database.md` (GitHub merender mermaid) |
 | 14 | Proyek di folder **OneDrive** | `node_modules` ikut tersinkron, kadang lambat/lock file | Opsional pindah ke folder non-OneDrive |
 

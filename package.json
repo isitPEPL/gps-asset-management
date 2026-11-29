@@ -12,7 +12,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:import": "tsx prisma/import-ssh.ts ../db_gps_ssh.csv",
+    "db:seed:dummy": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -43,7 +45,7 @@
     "typescript": "^5"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/import-ssh.ts ../db_gps_ssh.csv"
   },
   "overrides": {
     "postcss": "8.5.32"

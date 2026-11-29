@@ -95,6 +95,8 @@ model Region {
   id       String   @id @default(cuid())
   code     String   @unique
   name     String
+  /// Kelompok PSM di atas region (dari data GPS SSH), mis. "2"
+  psm      String?
   rositId  String?
   rosit    User?    @relation("RegionRosit", fields: [rositId], references: [id])
   estates  Estate[]
@@ -159,6 +161,10 @@ model Device {
   userEstateId   String?
   userEstate     Estate?      @relation("UserEstate", fields: [userEstateId], references: [id])
   pemanen        String?
+  /// Divisi di estate, mis. SMSE1 (dari data GPS SSH)
+  division       String?
+  /// Label kepemilikan dari data sumber: Estate / Estate-New / Estate-Penggantian / Vendor-Pinjaman
+  ownership      String?
 
   vendorId       String?
   vendor         Vendor?      @relation(fields: [vendorId], references: [id])
@@ -261,6 +267,8 @@ model Case {
   reportedAt          DateTime        @default(now())
   /// Kasus baru dibuat tapi berita acara belum dikirim ke ROSIT
   isDraft             Boolean         @default(true)
+  /// Kasus diimpor dari data GPS SSH (tanpa isian checklist / foto)
+  isImported          Boolean         @default(false)
   /// Isian form tahap aktif yang disimpan sebagai draf ("Simpan draf")
   draftData           Json?
 

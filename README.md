@@ -64,13 +64,13 @@ Setiap submit tahap mengunci isian, mencatat log aktivitas, dan memperbarui riwa
 npm install
 cp .env.example .env        # isi kredensial Supabase
 npm run db:migrate          # buat tabel
-npm run db:seed             # isi data dummy
+npm run db:import           # impor data asli dari ../db_gps_ssh.csv
 npm run dev                 # http://localhost:3000
 ```
 
 Buat bucket **privat** bernama `lampiran` di Supabase → Storage.
 
-Akun demo (password `demo12345`): `asisten.sbne@demo.local`, `rosit@demo.local` (JAMBI 1 + JAMBI 2), `regmis@demo.local` (RIAU 1), `optr@demo.local`, `vendor@demo.local`.
+Data: diimpor dari data asli GPS SSH (`npm run db:import`, CSV di luar repo; nama pemanen disamarkan). Akun (password `demo12345`): `optr@demo.local`, `vendor@demo.local`, `asisten.[kode estate]@demo.local` (mis. `asisten.smse@`), `rosit.[region]@demo.local` (mis. `rosit.sumsel1@`).
 
 ## Deploy ke Vercel
 

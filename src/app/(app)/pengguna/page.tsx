@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/session";
 import { assignmentOptions, listUsers } from "@/lib/user-service";
 import { roleLabel } from "@/lib/roles";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
-import { AddUserButton, ResetPasswordButton } from "./user-tools";
+import { AddUserButton, EditUserButton, ResetPasswordButton } from "./user-tools";
 
 export default async function PenggunaPage() {
   const user = await requireUser();
@@ -40,6 +40,7 @@ export default async function PenggunaPage() {
                       : "Semua region"}
                   </td>
                   <td className="px-4 py-2.5 text-right">
+                    <EditUserButton userId={u.id} name={u.name} email={u.email} />
                     <ResetPasswordButton userId={u.id} name={u.name} />
                   </td>
                 </tr>

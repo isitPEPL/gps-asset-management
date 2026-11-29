@@ -80,3 +80,15 @@ export async function resetPassword(actor: CurrentUser, userId: string, password
   await prisma.account.update({ where: { id: acc.id }, data: { password: await hashPassword(password) } });
   await prisma.session.deleteMany({ where: { userId } });
 }
+
+/** OPTR mengganti nama / email akun (mis. akun placeholder diganti orang sebenarnya). */
+export async function updateUser(actor: CurrentUser, userId: string, input: { name: string; email: string }) {
+  requireOptr(actor);
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name) throw new WorkflowError("Nama wajib diisi.");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new WorkflowError("Format email tidak valid.");
+  const other = await prisma.user.findUnique({ where: { email } });
+  if (other && other.id !== userId) throw new WorkflowError("Email sudah dipakai akun lain.");
+  await prisma.user.update({ where: { id: userId }, data: { name, email } });
+}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
-import { createDevice, decideReplacedDevice, importDevices, type NewDeviceInput } from "@/lib/device-service";
+import { createDevice, decideReplacedDevice, importDevices, updateDevice, type DeviceEditInput, type NewDeviceInput } from "@/lib/device-service";
 import { WorkflowError } from "@/lib/workflow";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -38,6 +38,16 @@ export async function decideDeviceAction(deviceId: string, decision: "STOK" | "A
     await decideReplacedDevice(await requireUser(), deviceId, decision);
     revalidatePath("/database-gps");
     revalidatePath("/stok-backup");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function updateDeviceAction(deviceId: string, input: DeviceEditInput): Promise<Result> {
+  try {
+    await updateDevice(await requireUser(), deviceId, input);
+    revalidatePath("/database-gps");
     return { ok: true };
   } catch (e) {
     return fail(e);

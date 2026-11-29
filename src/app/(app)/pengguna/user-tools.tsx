@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button, Input, Label, Select } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
-import { createUserAction, resetPasswordAction } from "./actions";
+import { createUserAction, resetPasswordAction, updateUserAction } from "./actions";
 
 type EstateOpt = { id: string; code: string; region: string; taken: string | null };
 type RegionOpt = { id: string; code: string; holder: string | null };
@@ -127,5 +127,41 @@ export function ResetPasswordButton({ userId, name }: { userId: string; name: st
     >
       Reset password
     </button>
+  );
+}
+
+export function EditUserButton({ userId, name, email }: { userId: string; name: string; email: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const router = useRouter();
+  return (
+    <>
+      <button className="mr-3 font-medium text-blue-700 hover:underline" onClick={() => setOpen(true)}>Edit</button>
+      {open && (
+        <Modal title="Edit akun" subtitle="Ganti nama dan email akun (mis. akun placeholder → orang sebenarnya)." onClose={() => setOpen(false)}>
+          <form
+            action={(fd) =>
+              start(async () => {
+                const res = await updateUserAction(userId, { name: String(fd.get("name") ?? ""), email: String(fd.get("email") ?? "") });
+                if (!res.ok) return setError(res.error);
+                toast.success("Akun diperbarui.");
+                setOpen(false);
+                router.refresh();
+              })
+            }
+            className="space-y-4 text-left"
+          >
+            <div><Label required>Nama</Label><Input name="name" defaultValue={name} required /></div>
+            <div><Label required>Email (dipakai untuk login)</Label><Input name="email" type="email" defaultValue={email} required /></div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <div className="flex gap-2 border-t border-slate-100 pt-4">
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Menyimpan..." : "Simpan"}</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }

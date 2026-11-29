@@ -64,7 +64,15 @@ export function caseScope(user: CurrentUser): Prisma.CaseWhereInput {
     case "OPTR":
       return {};
     case "VENDOR":
-      return { steps: { some: { action: "SEND_TO_VENDOR" } } };
+      // Kasus yang pernah diteruskan ke vendor: lewat aplikasi (step SEND_TO_VENDOR),
+      // sedang/sudah melewati tahap vendor, atau kasus impor yang pernah ditangani vendor.
+      return {
+        OR: [
+          { steps: { some: { action: "SEND_TO_VENDOR" } } },
+          { stage: { in: ["PERBAIKAN_VENDOR", "QC_OPTR", "ROSIT_PASCA_QC"] } },
+          { isImported: true, logs: { some: { role: "VENDOR" } } },
+        ],
+      };
   }
 }
 

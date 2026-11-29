@@ -78,6 +78,7 @@ erDiagram
   Region {
     text id PK
     text code UK "JAMBI 1"
+    text psm "kelompok PSM"
     text rositId FK
   }
   Estate {
@@ -100,6 +101,8 @@ erDiagram
     text backupRegionId FK
     text ownerEstateId FK
     text userEstateId FK
+    text division "SMSE1"
+    text ownership
     text vendorId FK
     timestamp installDate
     timestamp warrantyStart
@@ -218,6 +221,7 @@ Aturan hapus (`ON DELETE`, sesuai [`schema.sql`](schema.sql)):
 | `outcome` | enum `CaseOutcome` | KEMBALI / BEREDAR / BARU — hasil perbaikan vendor (GPS Kembali, GPS Beredar dari stok region, unit baru) |
 | `repairCost`, `costEstateId` | int, text | Biaya Void/No Warranty & estate yang dibebankan (pemilik / pengguna terakhir / estate kasus, mengikuti `outcome`) |
 | `closedAt` | timestamp | Terisi saat kasus ditutup |
+| `isImported` | bool | Kasus diimpor dari data GPS SSH (tanpa checklist/foto; kronologi di `chronology`) |
 
 ### `CaseStep` — isian satu tahap
 | Kolom | Tipe | Keterangan |
@@ -235,7 +239,9 @@ Aturan hapus (`ON DELETE`, sesuai [`schema.sql`](schema.sql)):
 | `kind` | enum | OPERASIONAL / BACKUP |
 | `status` | enum | AKTIF, REPAIR, BACKUP, HILANG, DIGANTI_MENUNGGU, AFKIR |
 | `backupCode` | text, UNIQUE | BCK-ROS-xxx (khusus unit backup) |
-| `warrantyStart` | timestamp | Tanggal beli/penggantian; garansi berakhir +1 tahun |
+| `warrantyStart` | timestamp | Tanggal beli/penggantian; garansi berakhir +1 tahun (kosong untuk data impor) |
+| `division` | text | Divisi di estate, mis. SMSE1 (data GPS SSH) |
+| `ownership` | text | Kepemilikan dari data sumber: Estate / Estate-New / Estate-Penggantian / Vendor-Pinjaman |
 
 ### `BackupLoan` — peminjaman backup ROSIT
 `returnedAt IS NULL` berarti unit **sedang dipinjam**. Otomatis terisi saat Asisten menutup kasus terkait.

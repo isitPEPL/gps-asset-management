@@ -9,20 +9,24 @@ import { Badge, Button, Card, CardHeader, EmptyState, Input, PageHeader, Select,
 import { DeviceStatusBadge } from "@/components/device-badges";
 import { DeviceTools } from "./device-tools";
 import { DecisionButtons } from "./decision-buttons";
+import { EditDeviceButton } from "./edit-device";
+import { prisma } from "@/lib/db";
 import { DeviceSelectionProvider, PanelNav, RiwayatCell, ScrollToPanelOnChange, SelectableRow } from "./device-selection";
 
 export default async function DatabaseGpsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const f = parseDeviceFilters(await searchParams);
-  const [list, options, selected] = await Promise.all([
+  const [list, options, selected, psmRows] = await Promise.all([
     listDevices(user, f),
     filterOptions(user),
     f.imei ? getDeviceDetail(user, f.imei) : Promise.resolve(null),
+    prisma.region.findMany({ distinct: ["psm"], select: { psm: true }, orderBy: { psm: "asc" } }),
   ]);
+  const psmList = psmRows.map((r) => r.psm).filter((p): p is string => !!p);
   const isOptr = user.role === "OPTR";
   const qs = (extra: Record<string, string | number | undefined>) => {
     const sp = new URLSearchParams();
-    const all = { q: f.q, estate: f.estate, region: f.region, status: f.status, page: f.page, imei: f.imei, ...extra };
+    const all = { q: f.q, psm: f.psm, estate: f.estate, region: f.region, status: f.status, page: f.page, imei: f.imei, ...extra };
     for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== "" && !(k === "page" && v === 1)) sp.set(k, String(v));
     const s = sp.toString();
     return `/database-gps${s ? `?${s}` : ""}`;
@@ -39,8 +43,14 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
         <form method="get" action="/database-gps" className="space-y-3">
           <p className="text-xs font-medium text-slate-700">Cari perangkat</p>
           <div className="flex flex-wrap gap-2">
-            <Input name="q" defaultValue={f.q} placeholder="Cari IMEI / No. aset / kode backup" className="min-w-[220px] flex-1" />
+            <Input name="q" defaultValue={f.q} placeholder="Cari IMEI / No. aset / divisi / pemanen / kode backup" className="min-w-[220px] flex-1" />
             <Button type="submit">Cari</Button>
+            {user.role === "OPTR" && psmList.length > 1 && (
+              <Select name="psm" defaultValue={f.psm ?? ""} className="w-auto">
+                <option value="">PSM: Semua</option>
+                {psmList.map((p) => <option key={p} value={p}>PSM {p}</option>)}
+              </Select>
+            )}
             {options.regions.length > 1 && (
               <Select name="region" defaultValue={f.region ?? ""} className="w-auto">
                 <option value="">Region: Semua</option>
@@ -64,7 +74,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
           </div>
         </form>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          {(["AKTIF", "REPAIR", "BACKUP", "DIGANTI_MENUNGGU", "HILANG"] as const).map((s) => (
+          {(["AKTIF", "REPAIR", "BACKUP", "DIGANTI_MENUNGGU", "HILANG", "AFKIR"] as const).map((s) => (
             <Link key={s} href={qs({ status: f.status === s ? undefined : s, page: 1, imei: undefined })} className={cn("rounded", f.status === s && "ring-2 ring-blue-300")}>
               <DeviceStatusBadge status={s} />
               <span className="ml-1 text-slate-600">{list.stats.byStatus[s]}</span>
@@ -85,9 +95,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-600">
                   <th className="px-4 py-2.5">IMEI / No. aset</th>
-                  <th className="px-4 py-2.5">Estate / Lokasi</th>
-                  <th className="px-4 py-2.5">Vendor</th>
-                  <th className="px-4 py-2.5">Tgl install</th>
+                  <th className="px-4 py-2.5">Estate / Divisi</th>
+                  <th className="px-4 py-2.5">Pemanen</th>
+                  <th className="px-4 py-2.5">Kepemilikan</th>
                   <th className="px-4 py-2.5">Garansi</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5 text-right">Riwayat</th>
@@ -106,9 +116,10 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                       <td className="px-4 py-2.5 text-slate-700">
                         {d.kind === "BACKUP" ? `Stok ${d.backupRegion?.code ?? "-"}` : (d.userEstate?.code ?? "-")}
                         {moved && <span className="ml-1 text-xs text-amber-700">(beredar)</span>}
+                        {d.division && <span className="block text-xs text-slate-500">{d.division}</span>}
                       </td>
-                      <td className="px-4 py-2.5 text-slate-700">{d.vendor?.name ?? "-"}</td>
-                      <td className="px-4 py-2.5 text-slate-700">{fmtDate(d.installDate)}</td>
+                      <td className="px-4 py-2.5 text-slate-700">{d.pemanen ?? "-"}</td>
+                      <td className="px-4 py-2.5 text-xs text-slate-600">{d.ownership ?? (d.kind === "BACKUP" ? "Backup ROSIT" : "-")}</td>
                       <td className="px-4 py-2.5">{left === null ? "-" : left > 0 ? <span className="text-slate-700">Warranty · {left} hr</span> : <span className="text-red-700">Habis</span>}</td>
                       <td className="px-4 py-2.5"><DeviceStatusBadge status={d.status} /></td>
                       <td className="px-4 py-2.5 text-right">
@@ -148,7 +159,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                   ) : (
                     <p>Estate: {selected.userEstate?.code ?? "-"} · {selected.userEstate?.region.code ?? "-"}{selected.ownerEstate && selected.ownerEstate.id !== selected.userEstate?.id && ` (asal ${selected.ownerEstate.code})`}</p>
                   )}
+                  <p>Divisi: {selected.division ?? "-"}{selected.userEstate?.region.psm && ` · PSM ${selected.userEstate.region.psm}`}</p>
                   <p>Pemanen: {selected.pemanen ?? "-"}</p>
+                  <p>Kepemilikan: {selected.ownership ?? (selected.kind === "BACKUP" ? "Backup ROSIT" : "-")}</p>
                   <p>Vendor: {selected.vendor?.name ?? "-"}</p>
                   <p>Tgl instalasi: {fmtDate(selected.installDate)}</p>
                   <p>
@@ -169,6 +182,15 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                     </div>
                   ))}
                   {isOptr && selected.status === "DIGANTI_MENUNGGU" && <DecisionButtons deviceId={selected.id} imei={selected.imei} />}
+                  {isOptr && (
+                    <EditDeviceButton
+                      device={{
+                        id: selected.id, imei: selected.imei, assetNo: selected.assetNo, division: selected.division,
+                        installDate: selected.installDate?.toISOString().slice(0, 10) ?? null,
+                        warrantyStart: selected.warrantyStart?.toISOString().slice(0, 10) ?? null,
+                      }}
+                    />
+                  )}
                 </div>
               </Card>
               <Card>

@@ -46,9 +46,23 @@ Bukan satu kebijakan untuk seluruh perusahaan: **setiap kasus** punya salah satu
 | Dikirim | Di awal, saat GPS rusak diteruskan ke OPTR/vendor (terutama dibutuhkan pada GPS Kembali karena prosesnya lama) |
 | Sifat | Pinjaman sementara; otomatis kembali ke ROSIT saat kasus ditutup |
 
+## Data asli GPS SSH (diimpor 29 Nov 2026, Q47–Q52)
+Sumber: `db_gps_ssh.csv` dari perusahaan (3.487 baris, 27 kolom, encoding Windows-1252, pemisah `;`). File **di luar repo dan tidak boleh di-commit** (`*.csv` di `.gitignore`). Import: `npm run db:import` (= `npm run db:seed`), script `prisma/import-ssh.ts` (punya mode `--dry-run`).
+
+| Keputusan | Isi |
+|---|---|
+| Q47 (c) | Semua 408 baris kerusakan diimpor sebagai **kasus** (`Case.isImported = true`, tanpa checklist/foto): 302 Selesai, 106 aktif di tahap yang sesuai (Vendor 77, Verifikasi ROSIT 15, QC OPTR 9, Penerimaan 4, Pemeriksaan OPTR 1). Tanggal per tahap → log aktivitas & riwayat perangkat |
+| Q48 | Akun placeholder: 1 Asisten per estate (`asisten.[estate]@demo.local`, 73), 1 ROSIT per region (`rosit.[region]@demo.local`, 17), `optr@demo.local`, `vendor@demo.local`. Nama/email bisa diganti di Kelola User |
+| Q49 (b) | **Nama pemanen disamarkan** → `Pemanen [ESTATE]-[nomor]`. Nama asli tidak pernah disimpan di database |
+| Q50 | Tanggal install/beli tidak ada → garansi "Tidak diketahui", saran warranty tidak muncul. OPTR bisa mengisi lewat **Edit perangkat** |
+| Q51 | Region dirapikan (`SUMSEL2`→`SUMSEL 2`, `Gumas`→`GUMAS`, `Kalteng 1`→`KALTENG 1`, `Kaltim`→`KALTIM`) → 17 region. **PSM** disimpan di `Region.psm`, **Divisi** di `Device.division`, **Kepemilikan** di `Device.ownership` (Estate / Estate-New / Estate-Penggantian / Vendor-Pinjaman). No. aset kosong. Status dari kondisi terakhir (Baik→Aktif, Rusak→Repair, Permanen Rusak→Afkir, Hilang→Hilang); perangkat dengan kasus aktif → Repair. `#REF!` diabaikan |
+| Q52 | Data dummy dihapus seluruhnya. Vendor-Pinjaman tetap unit di estate (bukan stok backup ROSIT). Stok Backup kosong sampai unit backup asli ditambahkan |
+
+Pemetaan tahap kasus impor (`caseStage` di `prisma/import-ssh.ts`): Historical / "Tidak dapat diperbaiki" / "Penggantian GPS" → Selesai; "Sudah diperbaiki" + posisi OPTR → QC OPTR, + posisi Vendor → Perbaikan Vendor, + posisi ROSIT → ROSIT Pasca-QC, sudah dikirim ke kebun tapi belum diterima → Penerimaan, selain itu Selesai; "Sedang dalam perbaikan" → Perbaikan Vendor; "Belum diterima vendor" → Perbaikan Vendor / Pemeriksaan OPTR / Verifikasi ROSIT sesuai posisi & tanggal.
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
-- Master data lewat seed; OPTR punya Kelola User & Import CSV (Fase 2). **(default)**
+- Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.
 
 ## Pertanyaan untuk senior
 1. **Siapa yang menentukan per kasus apakah GPS Kembali, GPS Beredar, atau Penggantian** — vendor (default sekarang), OPTR, atau aturan otomatis?
@@ -61,7 +75,7 @@ Bukan satu kebijakan untuk seluruh perusahaan: **setiap kasus** punya salah satu
 8. PDF laporan: perlu kop, logo, kolom tanda tangan?
 9. Export Excel: kolom apa yang dibutuhkan?
 10. Notifikasi dalam aplikasi cukup, atau perlu email/WhatsApp?
-11. Boleh minta data asli (region, estate, ROSIT/REGMIS, Asisten, daftar IMEI) dalam Excel?
+11. ~~Data asli~~ → sudah diterima (db_gps_ssh.csv). Masih perlu: **daftar nama/email ROSIT/REGMIS & Asisten per estate**, dan **tanggal beli/install per IMEI** (untuk garansi). Boleh menampilkan nama asli pemanen (sekarang disamarkan)?
 12. Siapa pengelola data master (OPTR atau admin khusus)?
 13. Vendor CAVEO akan login sendiri?
 14. Prototipe saja atau dipakai operasional; database/server perusahaan apa; boleh data di cloud?
