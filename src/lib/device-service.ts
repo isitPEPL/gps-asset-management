@@ -16,16 +16,19 @@ export const DEVICE_STATUS_LABEL: Record<DeviceStatus, string> = {
 };
 
 /** Tahap di mana unit sudah meninggalkan estate sehingga estate butuh backup ROSIT. */
-export const NEEDS_BACKUP_STAGES = ["PEMERIKSAAN_OPTR", "PERBAIKAN_VENDOR", "QC_OPTR", "ROSIT_PASCA_QC"] as const;
+/** Sejak laporan diterima ROSIT, ROSIT bisa langsung mengirim backup milik estate tsb (Q61). */
+export const NEEDS_BACKUP_STAGES = ["VERIFIKASI_ROSIT", "PEMERIKSAAN_OPTR", "PERBAIKAN_VENDOR", "QC_OPTR", "ROSIT_PASCA_QC"] as const;
 
 function requireRole(user: CurrentUser, roles: CurrentUser["role"][]) {
   if (!roles.includes(user.role)) throw new WorkflowError("Anda tidak berhak melakukan tindakan ini.");
 }
 
-async function nextBackupCode(tx: Tx): Promise<string> {
-  const rows = await tx.device.findMany({ where: { backupCode: { startsWith: "BCK-ROS-" } }, select: { backupCode: true } });
-  const max = rows.reduce((m, r) => Math.max(m, Number(r.backupCode?.slice(8)) || 0), 0);
-  return `BCK-ROS-${String(max + 1).padStart(3, "0")}`;
+/** Kode backup per estate: BCK-SBNE-001, BCK-SBNE-002, ... */
+async function nextBackupCode(tx: Tx, estateCode: string): Promise<string> {
+  const prefix = `BCK-${estateCode}-`;
+  const rows = await tx.device.findMany({ where: { backupCode: { startsWith: prefix } }, select: { backupCode: true } });
+  const max = rows.reduce((m, r) => Math.max(m, Number(r.backupCode?.slice(prefix.length)) || 0), 0);
+  return `${prefix}${String(max + 1).padStart(3, "0")}`;
 }
 
 function parseDate(v: string | undefined | null): Date | null {
@@ -61,15 +64,18 @@ async function createDeviceTx(tx: Tx, actor: CurrentUser, input: NewDeviceInput)
   const warranty = parseDate(input.warrantyStart) ?? install;
 
   if (input.kind === "BACKUP") {
-    const region = await tx.region.findUnique({ where: { code: (input.regionCode ?? "").trim() } });
-    if (!region) throw new WorkflowError(`Region "${input.regionCode ?? ""}" tidak ditemukan.`);
+    // Stok backup milik estate, dipegang ROSIT (Q60-b).
+    const estate = await tx.estate.findUnique({ where: { code: (input.estateCode ?? "").trim().toUpperCase() }, include: { region: true } });
+    if (!estate) throw new WorkflowError(`Estate "${input.estateCode ?? ""}" tidak ditemukan (unit backup wajib punya estate pemilik).`);
+    if (actor.role === "ROSIT" && !actor.regions.some((r) => r.id === estate.regionId)) throw new WorkflowError(`Estate ${estate.code} bukan wilayah Anda.`);
     const d = await tx.device.create({
       data: {
-        imei, assetNo, kind: "BACKUP", status: "BACKUP", backupCode: await nextBackupCode(tx), backupRegionId: region.id,
+        imei, assetNo, kind: "BACKUP", status: "BACKUP", backupCode: await nextBackupCode(tx, estate.code),
+        backupEstateId: estate.id, backupRegionId: estate.regionId,
         vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
       },
     });
-    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Ditambahkan ke stok backup ${region.code} oleh ${actor.name}.` } });
+    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Ditambahkan ke stok backup estate ${estate.code} (dipegang ROSIT ${estate.region.code}) oleh ${actor.name}.` } });
     return d;
   }
 
@@ -88,6 +94,14 @@ async function createDeviceTx(tx: Tx, actor: CurrentUser, input: NewDeviceInput)
 export async function createDevice(actor: CurrentUser, input: NewDeviceInput) {
   requireRole(actor, ["OPTR"]);
   return prisma.$transaction((tx) => createDeviceTx(tx, actor, input));
+}
+
+/** ROSIT / OPTR menambah unit backup ke stok sebuah estate. */
+export async function addBackupUnit(actor: CurrentUser, input: { imei: string; estateCode: string; assetNo?: string; warrantyStart?: string }) {
+  requireRole(actor, ["ROSIT", "OPTR"]);
+  return prisma.$transaction((tx) =>
+    createDeviceTx(tx, actor, { imei: input.imei, assetNo: input.assetNo, kind: "BACKUP", estateCode: input.estateCode, warrantyStart: input.warrantyStart, installDate: input.warrantyStart }),
+  );
 }
 
 /**
@@ -143,13 +157,13 @@ export async function decideReplacedDevice(actor: CurrentUser, deviceId: string,
     const d = await tx.device.findUnique({ where: { id: deviceId }, include: { ownerEstate: true, userEstate: true } });
     if (!d || d.status !== "DIGANTI_MENUNGGU") throw new WorkflowError("Perangkat tidak dalam status menunggu keputusan.");
     if (decision === "STOK") {
-      // GPS Beredar: unit hasil perbaikan masuk stok backup region asalnya.
-      const regionId = d.userEstate?.regionId ?? d.ownerEstate?.regionId;
-      if (!regionId) throw new WorkflowError("Region asal perangkat tidak diketahui.");
-      const code = await nextBackupCode(tx);
+      // Unit hasil perbaikan masuk stok backup milik estate asalnya (dipegang ROSIT).
+      const est = d.userEstate ?? d.ownerEstate;
+      if (!est) throw new WorkflowError("Estate asal perangkat tidak diketahui.");
+      const code = await nextBackupCode(tx, est.code);
       await tx.device.update({
         where: { id: d.id },
-        data: { kind: "BACKUP", status: "BACKUP", backupCode: code, backupRegionId: regionId, ownerEstateId: null, userEstateId: null, pemanen: null },
+        data: { kind: "BACKUP", status: "BACKUP", backupCode: code, backupEstateId: est.id, backupRegionId: est.regionId, ownerEstateId: null, userEstateId: null, pemanen: null },
       });
       await tx.deviceEvent.create({ data: { deviceId: d.id, description: `OPTR: unit hasil perbaikan masuk stok backup sebagai ${code}.` } });
     } else {
@@ -168,6 +182,8 @@ export async function sendBackup(actor: CurrentUser, input: { deviceId: string; 
     if (d.loans.length) throw new WorkflowError(`${d.backupCode} sedang dipinjam.`);
     const estate = await tx.estate.findUnique({ where: { id: input.estateId } });
     if (!estate || estate.regionId !== d.backupRegionId) throw new WorkflowError("Estate tujuan harus berada di region yang sama dengan stok backup.");
+    // Q60-b: yang dikirim harus backup milik estate tsb (pindahkan dulu bila dari estate lain).
+    if (d.backupEstateId && d.backupEstateId !== estate.id) throw new WorkflowError(`${d.backupCode} adalah stok estate lain. Pindahkan dulu ke ${estate.code}.`);
     let caseNumber = "";
     if (input.caseId) {
       const c = await tx.case.findUnique({ where: { id: input.caseId } });
@@ -196,7 +212,7 @@ export async function returnBackup(actor: CurrentUser, loanId: string) {
     if (!loan || loan.returnedAt) throw new WorkflowError("Peminjaman tidak ditemukan atau sudah dikembalikan.");
     if (actor.role === "ROSIT" && !actor.regions.some((r) => r.id === loan.device.backupRegionId)) throw new WorkflowError("Bukan stok region Anda.");
     await tx.backupLoan.update({ where: { id: loan.id }, data: { returnedAt: new Date() } });
-    await tx.deviceEvent.create({ data: { deviceId: loan.deviceId, caseId: loan.caseId, description: `Kembali dari ${loan.estate.code} ke stok ROSIT.` } });
+    await tx.deviceEvent.create({ data: { deviceId: loan.deviceId, caseId: loan.caseId, description: `Kembali dari ${loan.estate.code} ke stok backup (dipegang ROSIT).` } });
     return { code: loan.device.backupCode ?? loan.device.imei };
   });
 }
@@ -225,5 +241,22 @@ export async function updateDevice(actor: CurrentUser, deviceId: string, input: 
       (installDate?.getTime() ?? null) !== (d.installDate?.getTime() ?? null) && `tanggal install diisi/diubah`,
     ].filter(Boolean);
     if (changes.length) await tx.deviceEvent.create({ data: { deviceId: d.id, description: `OPTR (${actor.name}) memperbarui data: ${changes.join(", ")}.` } });
+  });
+}
+
+/** Pindahkan unit backup ke stok estate lain di region yang sama (Q64). */
+export async function moveBackup(actor: CurrentUser, deviceId: string, estateId: string) {
+  requireRole(actor, ["ROSIT", "OPTR"]);
+  return prisma.$transaction(async (tx) => {
+    const d = await tx.device.findFirst({ where: { AND: [{ id: deviceId }, deviceScope(actor)] }, include: { loans: { where: { returnedAt: null } }, backupEstate: true } });
+    if (!d || d.kind !== "BACKUP") throw new WorkflowError("Unit backup tidak ditemukan.");
+    if (d.loans.length) throw new WorkflowError(`${d.backupCode} sedang dipinjam, catat kembali dulu.`);
+    const to = await tx.estate.findUnique({ where: { id: estateId } });
+    if (!to || to.regionId !== d.backupRegionId) throw new WorkflowError("Hanya bisa dipindah ke estate di region yang sama.");
+    if (to.id === d.backupEstateId) throw new WorkflowError(`Unit sudah milik ${to.code}.`);
+    const code = await nextBackupCode(tx, to.code);
+    await tx.device.update({ where: { id: d.id }, data: { backupEstateId: to.id, backupCode: code } });
+    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Stok backup dipindah dari ${d.backupEstate?.code ?? "-"} ke ${to.code} (${d.backupCode} -> ${code}) oleh ${actor.name}.` } });
+    return { code, estate: to.code };
   });
 }

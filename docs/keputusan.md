@@ -68,6 +68,14 @@ Pemetaan tahap kasus impor (`caseStage` di `prisma/import-ssh.ts`): Historical /
 - Q58: login **per divisi** ("Asisten Divisi BGDE1 – Estate BGDE (JAMBI 1)"), password sama untuk semua.
 - Q59: perbaikan yang dikerjakan: sidebar bisa diciutkan + drawer HP, filter global tersimpan di link, drill-down dari grafik, perbandingan bulan lalu, heatmap per region. **Belum**: "kasus tertahan lama" (tanya senior, terkait SLA), export dashboard (digabung PDF).
 
+## Stok backup per estate (revisi 2 Des 2026, Q60–Q64) — hanya versi Advanced
+- Q60 (b): setiap **estate punya stok GPS backup sendiri**, unitnya **dipegang ROSIT**. Saat ada GPS rusak di estate itu, **ROSIT mengirim** unit milik estate tsb. (Sebelumnya: stok per region di ROSIT, tidak terikat estate.) Kolom baru `Device.backupEstateId` (migrasi aditif `backup_estate`); kode backup per estate `BCK-[ESTATE]-001`.
+- Q61: kasus masuk daftar **"GPS rusak – butuh backup"** sejak laporan diterima ROSIT (tahap Verifikasi ROSIT) sampai estate menerima backup. Panel "GPS backup untuk estate" + tombol **Kirim GPS backup** juga ada di halaman Verifikasi ROSIT & Detail Kasus.
+- Q62 (a): stok awal diisi **ROSIT/OPTR** lewat tombol "Tambah unit backup" (IMEI + estate pemilik) — data asli tidak berisi daftar backup.
+- Q63: backup otomatis **kembali ke stok estate** saat kasus ditutup (atau "Catat kembali" manual).
+- Q64 (sementara, menunggu senior): ROSIT bisa **memindahkan** unit backup ke estate lain di region yang sama; bila stok estate habis, popup kirim menawarkan unit dari estate lain (dipindah lalu dikirim).
+- Unit IMEI lama yang diputuskan OPTR "Masuk stok backup" menjadi stok **estate asalnya**.
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
 - Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.

@@ -116,6 +116,7 @@ model Estate {
   asistenId     String?  @unique
   asisten       User?    @relation("EstateAsisten", fields: [asistenId], references: [id])
   ownedDevices  Device[] @relation("OwnerEstate")
+  backupStock   Device[] @relation("BackupEstate")
   usedDevices   Device[] @relation("UserEstate")
   cases         Case[]
   backupLoans   BackupLoan[]
@@ -168,6 +169,9 @@ model Device {
   backupCode     String?      @unique
   backupRegionId String?
   backupRegion   Region?      @relation("BackupRegion", fields: [backupRegionId], references: [id])
+  /// Estate pemilik stok backup (dipegang ROSIT, dikirim ke estate ini saat GPS rusak)
+  backupEstateId String?
+  backupEstate   Estate?      @relation("BackupEstate", fields: [backupEstateId], references: [id])
 
   /// Estate pemilik vs estate pengguna — dipisah agar model "GPS Beredar" bisa didukung nanti.
   ownerEstateId  String?

@@ -30,6 +30,7 @@ Aturan:
   - **Drill-down**: semua kartu/batang/legenda bisa diklik → Daftar Kasus / Database GPS terfilter (`/kasus?bagian=Firmware&psm=2`, chip "Dari dashboard"). Filter baru di Daftar Kasus: `psm`, `divisi`, `bagian` (part), `kategori`.
   - Setiap role melihat dashboard yang sama dengan cakupan wilayahnya.
 - **Login Asisten Divisi** (Q58): tabel `Division` (migrasi aditif `divisions`), 84 akun `asisten.[kode divisi]@demo.local` (mis. `asisten.bgde1@`), nama "Asisten Divisi BGDE1 – Estate BGDE (JAMBI 1)", jabatan "Asisten Divisi", password sama. Cakupan = GPS & kasus divisinya saja; hanya boleh melapor IMEI divisinya. Script aditif & idempoten: `npm run db:divisions` (`prisma/add-divisions.ts`). Akun Asisten per estate (`asisten.[estate]@`) tetap ada (estate-wide). Di versi Simple akun divisi tidak punya cakupan (tidak melihat data).
+- **Stok Backup per estate** (Q60–Q64, lihat `docs/keputusan.md`): stok milik estate dipegang ROSIT, daftar "GPS rusak – butuh backup" sejak Verifikasi ROSIT, tombol Kirim backup (`src/components/send-backup-button.tsx`), panel di halaman kasus (`src/components/case-backup-panel.tsx`), Tambah unit backup & Pindahkan (`stok-backup/backup-inventory.tsx`), service `addBackupUnit` / `moveBackup` / `sendBackup` di `device-service.ts`. Stok saat ini **0 unit** (belum ada data backup asli) — ROSIT/OPTR perlu menambahkannya.
 - Belum dibuat: export dashboard PDF/gambar (digabung dengan pekerjaan PDF), "kasus tertahan lama" (menunggu senior, terkait SLA), notifikasi, PDF per kasus, export Excel.
 
 ## 0. Ringkasan 30 detik

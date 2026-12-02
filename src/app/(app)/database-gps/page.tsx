@@ -76,7 +76,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
             </Link>
           ))}
         </div>
-        {isOptr && <DeviceTools regions={options.regions} estates={options.estates} />}
+        {isOptr && <DeviceTools estates={options.estates} />}
       </Card>
 
       <DeviceHistoryProvider isOptr={isOptr} initialImei={f.imei}>

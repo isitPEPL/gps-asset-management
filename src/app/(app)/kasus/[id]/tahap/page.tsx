@@ -11,6 +11,7 @@ import { PageHeader, Card, CardHeader, buttonClass } from "@/components/ui";
 import { StageForm } from "@/components/stage-form";
 import { StepSummary } from "@/components/step-summary";
 import { DeviceCard, WarrantyCard } from "@/components/case-aside";
+import { CaseBackupPanel } from "@/components/case-backup-panel";
 
 /** Tahap sebelumnya yang relevan ditampilkan sebagai ringkasan di panel samping. */
 const CONTEXT_STAGES: Partial<Record<Stage, Stage[]>> = {
@@ -73,6 +74,7 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
         aside={
           <>
             <DeviceCard c={c} />
+            <CaseBackupPanel c={c} user={user} />
             {showWarranty && <WarrantyCard c={c} />}
             {ctxStage && (
               <Card>

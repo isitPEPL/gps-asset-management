@@ -11,6 +11,7 @@ import { Badge, Card, CardHeader, PageHeader, buttonClass } from "@/components/u
 import { StageBadge } from "@/components/case-table";
 import { StepSummary } from "@/components/step-summary";
 import { PrintButton } from "@/components/print-button";
+import { CaseBackupPanel } from "@/components/case-backup-panel";
 
 export default async function DetailKasusPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -156,6 +157,8 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
               <Link href="/kasus" className={buttonClass("secondary", "w-full")}>Kembali ke daftar kasus</Link>
             </div>
           </Card>
+
+          <CaseBackupPanel c={c} user={user} />
 
           <Card>
             <CardHeader title="Hak tindakan per peran" />

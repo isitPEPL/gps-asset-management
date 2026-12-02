@@ -127,6 +127,7 @@ CREATE TABLE "Device" (
     "status" "DeviceStatus" NOT NULL DEFAULT 'AKTIF',
     "backupCode" TEXT,
     "backupRegionId" TEXT,
+    "backupEstateId" TEXT,
     "ownerEstateId" TEXT,
     "userEstateId" TEXT,
     "pemanen" TEXT,
@@ -335,6 +336,9 @@ ALTER TABLE "Division" ADD CONSTRAINT "Division_asistenId_fkey" FOREIGN KEY ("as
 
 -- AddForeignKey
 ALTER TABLE "Device" ADD CONSTRAINT "Device_backupRegionId_fkey" FOREIGN KEY ("backupRegionId") REFERENCES "Region"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Device" ADD CONSTRAINT "Device_backupEstateId_fkey" FOREIGN KEY ("backupEstateId") REFERENCES "Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Device" ADD CONSTRAINT "Device_ownerEstateId_fkey" FOREIGN KEY ("ownerEstateId") REFERENCES "Estate"("id") ON DELETE SET NULL ON UPDATE CASCADE;

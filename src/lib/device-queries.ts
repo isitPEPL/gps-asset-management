@@ -83,23 +83,25 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
     user.role === "ROSIT" ? { id: { in: user.regions.map((r) => r.id) } } : user.role === "ASISTEN_KEBUN" ? { id: user.estate?.region.id ?? "__none__" } : {};
   const regions = await prisma.region.findMany({ where: regionFilter, include: { estates: { orderBy: { code: "asc" } } }, orderBy: { code: "asc" } });
   const regionIds = regions.filter((r) => !f.region || r.code === f.region).map((r) => r.id);
+  // Asisten hanya melihat stok estatenya sendiri.
+  const estateOnly = user.role === "ASISTEN_KEBUN" ? user.estate?.code : f.estate;
 
   const units = await prisma.device.findMany({
-    where: { kind: "BACKUP", backupRegionId: { in: regionIds } },
-    include: { backupRegion: true, loans: { where: { returnedAt: null }, include: { estate: true, case: { select: { id: true, number: true } } } } },
-    orderBy: { backupCode: "asc" },
-  });
-  const visibleUnits = units.filter((u) => {
-    if (user.role === "ASISTEN_KEBUN") return u.loans.some((l) => l.estateId === user.estate?.id);
-    if (f.estate) return u.loans.some((l) => l.estate.code === f.estate);
-    return true;
+    where: { kind: "BACKUP", backupRegionId: { in: regionIds }, ...(estateOnly ? { backupEstate: { code: estateOnly } } : {}) },
+    include: {
+      backupRegion: true,
+      backupEstate: true,
+      loans: { where: { returnedAt: null }, include: { estate: true, case: { select: { id: true, number: true } } } },
+    },
+    orderBy: [{ backupEstate: { code: "asc" } }, { backupCode: "asc" }],
   });
 
-  const needs = user.role === "ASISTEN_KEBUN" ? [] : await prisma.case.findMany({
+  const needs = await prisma.case.findMany({
     where: {
       AND: [
         caseScope(user),
         { regionId: { in: regionIds } },
+        ...(estateOnly ? [{ estate: { code: estateOnly } }] : []),
         { stage: { in: [...NEEDS_BACKUP_STAGES] } },
         { backupLoans: { none: { returnedAt: null } } },
       ],
@@ -108,12 +110,35 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
     orderBy: { reportedAt: "asc" },
   });
 
+  // Ringkasan per estate
+  const estates = regions
+    .filter((r) => regionIds.includes(r.id))
+    .flatMap((r) => r.estates.map((e) => ({ id: e.id, code: e.code, region: r.code, regionId: r.id })))
+    .filter((e) => !estateOnly || e.code === estateOnly);
+  const perEstate = estates.map((e) => {
+    const own = units.filter((u) => u.backupEstateId === e.id);
+    return {
+      ...e,
+      total: own.length,
+      available: own.filter((u) => u.status === "BACKUP" && !u.loans.length).length,
+      loaned: own.filter((u) => u.loans.length).length,
+      needs: needs.filter((c) => c.estateId === e.id).length,
+    };
+  });
+
   const loaned = units.filter((u) => u.loans.length).length;
   return {
     regions,
-    units: visibleUnits,
+    units,
     needs,
-    stats: { total: units.length, available: units.filter((u) => u.status === "BACKUP" && !u.loans.length).length, loaned },
+    perEstate,
+    stats: {
+      total: units.length,
+      available: units.filter((u) => u.status === "BACKUP" && !u.loans.length).length,
+      loaned,
+      needs: needs.length,
+      emptyWithNeeds: perEstate.filter((e) => e.needs > 0 && e.available === 0).length,
+    },
   };
 }
 export type BackupUnit = Awaited<ReturnType<typeof backupOverview>>["units"][number];

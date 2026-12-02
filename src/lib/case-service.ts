@@ -73,6 +73,7 @@ export async function getCaseForUser(user: CurrentUser, caseId: string) {
       steps: { include: { actor: true, attachments: true }, orderBy: { submittedAt: "asc" } },
       logs: { include: { actor: true }, orderBy: { createdAt: "asc" } },
       attachments: { orderBy: { createdAt: "asc" } },
+      backupLoans: { where: { returnedAt: null }, include: { device: true } },
     },
   });
 }

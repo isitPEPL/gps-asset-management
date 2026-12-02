@@ -7,22 +7,22 @@ import { Button, Input, Label, Select } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { createDeviceAction, importDevicesAction } from "./actions";
 
-const TEMPLATE = "imei,no_aset,jenis,estate,region,pemanen,tgl_install,tgl_garansi\n861234567891001,GPS-SBNE-027,OPERASIONAL,SBNE,,Nama Pemanen,2026-11-01,2026-11-01\n861234567891002,,BACKUP,,JAMBI 2,,2026-11-01,2026-11-01\n";
+const TEMPLATE = "imei,no_aset,jenis,estate,region,pemanen,tgl_install,tgl_garansi\n861234567891001,GPS-SBNE-027,OPERASIONAL,SBNE,,Nama Pemanen,2026-11-01,2026-11-01\n861234567891002,,BACKUP,SBNE,,,2026-11-01,2026-11-01\n";
 
 /** Alat OPTR: tambah satu perangkat dan import CSV. */
-export function DeviceTools({ regions, estates }: { regions: string[]; estates: string[] }) {
+export function DeviceTools({ estates }: { estates: string[] }) {
   const [open, setOpen] = useState<"add" | "import" | null>(null);
   return (
     <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
       <Button type="button" onClick={() => setOpen("add")}>Tambah perangkat</Button>
       <Button type="button" variant="secondary" onClick={() => setOpen("import")}>Import CSV</Button>
-      {open === "add" && <AddDevice regions={regions} estates={estates} onClose={() => setOpen(null)} />}
+      {open === "add" && <AddDevice estates={estates} onClose={() => setOpen(null)} />}
       {open === "import" && <ImportCsv onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function AddDevice({ regions, estates, onClose }: { regions: string[]; estates: string[]; onClose: () => void }) {
+function AddDevice({ estates, onClose }: { estates: string[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<"OPERASIONAL" | "BACKUP">("OPERASIONAL");
@@ -68,11 +68,12 @@ function AddDevice({ regions, estates, onClose }: { regions: string[]; estates: 
             </>
           ) : (
             <div>
-              <Label required>Region stok</Label>
-              <Select name="region" required defaultValue="">
-                <option value="" disabled>Pilih region</option>
-                {regions.map((r) => <option key={r}>{r}</option>)}
+              <Label required>Estate pemilik stok backup</Label>
+              <Select name="estate" required defaultValue="">
+                <option value="" disabled>Pilih estate</option>
+                {estates.map((e) => <option key={e}>{e}</option>)}
               </Select>
+              <p className="mt-1 text-xs text-slate-500">Dipegang ROSIT region estate ini.</p>
             </div>
           )}
           <div><Label>Tanggal install</Label><Input name="installDate" type="date" /></div>
@@ -118,7 +119,7 @@ function ImportCsv({ onClose }: { onClose: () => void }) {
     <Modal title="Import perangkat dari CSV" subtitle="Satu baris per IMEI. Bisa disimpan dari Excel sebagai CSV." onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <div className="rounded-md bg-slate-50 p-3 text-xs text-slate-600">
-          Kolom: <code>imei, no_aset, jenis, estate, region, pemanen, tgl_install, tgl_garansi</code>. Jenis = OPERASIONAL (wajib estate) atau BACKUP (wajib region). Tanggal format 2026-11-01 atau 01/11/2026.
+          Kolom: <code>imei, no_aset, jenis, estate, region, pemanen, tgl_install, tgl_garansi</code>. Jenis = OPERASIONAL atau BACKUP; keduanya wajib estate (BACKUP = estate pemilik stok). Tanggal format 2026-11-01 atau 01/11/2026.
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={download}>Unduh template</Button>
