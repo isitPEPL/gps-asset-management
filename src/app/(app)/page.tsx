@@ -11,7 +11,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const params = { q: filters.q, region: filters.region, estate: filters.estate, status: filters.status || undefined };
 
   if (user.role === "ASISTEN_KEBUN") {
-    const [stats, list] = await Promise.all([caseStats(user, { mine: true }), listCases(user, { ...filters, mine: true })]);
+    // Asisten Divisi melihat semua kasus divisinya; Asisten estate melihat laporannya sendiri.
+    const mine = !user.division;
+    const [stats, list] = await Promise.all([caseStats(user, { mine }), listCases(user, { ...filters, mine })]);
     const queue = stats.queue;
     return (
       <>

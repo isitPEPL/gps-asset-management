@@ -34,7 +34,7 @@ export default async function PenggunaPage() {
                   </td>
                   <td className="px-4 py-2.5 text-slate-700">{roleLabel(u.role, u.jabatan)}</td>
                   <td className="px-4 py-2.5 text-slate-700">
-                    {u.role === "ASISTEN_KEBUN" ? (u.estate ? `${u.estate.code} · ${u.estate.region.code}` : "-")
+                    {u.role === "ASISTEN_KEBUN" ? (u.division ? `Divisi ${u.division.code} · ${u.division.estate.code} · ${u.division.estate.region.code}` : u.estate ? `${u.estate.code} · ${u.estate.region.code}` : "-")
                       : u.role === "ROSIT" ? (u.regions.map((r) => r.code).join(", ") || "-")
                       : u.role === "VENDOR" ? (u.vendor?.name ?? "-")
                       : "Semua region"}

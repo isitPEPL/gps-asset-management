@@ -14,6 +14,8 @@ export type CurrentUser = {
   role: Role;
   jabatan: string | null;
   estate: { id: string; code: string; name: string; region: { id: string; code: string } } | null;
+  /** Asisten Divisi: cakupan dibatasi ke satu divisi (estate diisi dari divisi tsb). */
+  division: { id: string; code: string } | null;
   regions: { id: string; code: string; estates: { id: string; code: string }[] }[];
   vendor: { id: string; name: string } | null;
 };
@@ -25,6 +27,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     where: { id: session.user.id },
     include: {
       estate: { include: { region: true } },
+      division: { include: { estate: { include: { region: true } } } },
       regions: { include: { estates: true }, orderBy: { code: "asc" } },
       vendor: true,
     },
@@ -36,9 +39,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     email: u.email,
     role: u.role,
     jabatan: u.jabatan,
-    estate: u.estate
-      ? { id: u.estate.id, code: u.estate.code, name: u.estate.name, region: { id: u.estate.region.id, code: u.estate.region.code } }
-      : null,
+    estate: (() => {
+      const e = u.estate ?? u.division?.estate;
+      return e ? { id: e.id, code: e.code, name: e.name, region: { id: e.region.id, code: e.region.code } } : null;
+    })(),
+    division: u.division ? { id: u.division.id, code: u.division.code } : null,
     regions: u.regions.map((r) => ({ id: r.id, code: r.code, estates: r.estates.map((e) => ({ id: e.id, code: e.code })) })),
     vendor: u.vendor ? { id: u.vendor.id, name: u.vendor.name } : null,
   };
@@ -58,6 +63,10 @@ export async function requireUser(): Promise<CurrentUser> {
 export function caseScope(user: CurrentUser): Prisma.CaseWhereInput {
   switch (user.role) {
     case "ASISTEN_KEBUN":
+      if (user.division) {
+        const code = user.division.code;
+        return { estateId: user.estate?.id ?? "__none__", OR: [{ device: { division: code } }, { replacementDevice: { division: code } }] };
+      }
       return { estateId: user.estate?.id ?? "__none__" };
     case "ROSIT":
       return { regionId: { in: user.regions.map((r) => r.id) } };
@@ -80,6 +89,7 @@ export function caseScope(user: CurrentUser): Prisma.CaseWhereInput {
 export function deviceScope(user: CurrentUser): Prisma.DeviceWhereInput {
   switch (user.role) {
     case "ASISTEN_KEBUN":
+      if (user.division) return { userEstateId: user.estate?.id ?? "__none__", division: user.division.code };
       return { OR: [{ ownerEstateId: user.estate?.id ?? "__none__" }, { userEstateId: user.estate?.id ?? "__none__" }] };
     case "ROSIT": {
       const regionIds = user.regions.map((r) => r.id);
@@ -102,6 +112,7 @@ export function deviceScope(user: CurrentUser): Prisma.DeviceWhereInput {
 export function scopeLabel(user: CurrentUser): { title: string; line1: string; line2: string } {
   switch (user.role) {
     case "ASISTEN_KEBUN":
+      if (user.division) return { title: "WILAYAH", line1: `Divisi ${user.division.code}`, line2: user.estate ? `Estate ${user.estate.code} · Region ${user.estate.region.code}` : "" };
       return { title: "WILAYAH", line1: user.estate?.code ?? "-", line2: user.estate ? `Region ${user.estate.region.code} · Estate ${user.estate.code}` : "" };
     case "ROSIT":
       return {

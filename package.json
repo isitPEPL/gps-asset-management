@@ -14,7 +14,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:import": "tsx prisma/import-ssh.ts ../db_gps_ssh.csv",
-    "db:seed:dummy": "tsx prisma/seed.ts"
+    "db:seed:dummy": "tsx prisma/seed.ts",
+    "db:divisions": "tsx prisma/add-divisions.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

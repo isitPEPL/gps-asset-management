@@ -14,6 +14,6 @@ export function isRole(value: unknown): value is Role {
 
 /** Label tampilan; ROSIT bisa berjabatan REGMIS. */
 export function roleLabel(role: string, jabatan?: string | null): string {
-  if (role === "ROSIT" && jabatan) return jabatan;
+  if (jabatan) return jabatan;
   return isRole(role) ? ROLE_LABEL[role] : role;
 }

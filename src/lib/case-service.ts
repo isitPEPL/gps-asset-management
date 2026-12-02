@@ -30,6 +30,9 @@ export async function startCase(user: CurrentUser, imei: string): Promise<{ case
   if (device.userEstateId !== user.estate.id && device.ownerEstateId !== user.estate.id) {
     throw new WorkflowError(`Perangkat ini tidak terdaftar di estate ${user.estate.code}.`);
   }
+  if (user.division && device.division !== user.division.code) {
+    throw new WorkflowError(`Perangkat ini bukan milik Divisi ${user.division.code}.`);
+  }
   const open = await prisma.case.findFirst({
     where: { deviceId: device.id, stage: { notIn: ["SELESAI", "SELESAI_DI_ESTATE"] } },
     select: { id: true, number: true },

@@ -12,7 +12,7 @@ function requireOptr(actor: CurrentUser) {
 
 export async function listUsers() {
   return prisma.user.findMany({
-    include: { estate: { include: { region: true } }, regions: { orderBy: { code: "asc" } }, vendor: true },
+    include: { estate: { include: { region: true } }, division: { include: { estate: { include: { region: true } } } }, regions: { orderBy: { code: "asc" } }, vendor: true },
     orderBy: [{ role: "asc" }, { name: "asc" }],
   });
 }

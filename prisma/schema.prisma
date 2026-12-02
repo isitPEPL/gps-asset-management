@@ -34,6 +34,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
   estate        Estate?   @relation("EstateAsisten")
+  /// Asisten Divisi (login per divisi, mis. BGDE1)
+  division      Division? @relation("DivisionAsisten")
   regions       Region[]  @relation("RegionRosit")
   reportedCases Case[]    @relation("CaseReporter")
   steps         CaseStep[]
@@ -117,6 +119,18 @@ model Estate {
   usedDevices   Device[] @relation("UserEstate")
   cases         Case[]
   backupLoans   BackupLoan[]
+  divisions     Division[]
+}
+
+/// Divisi di dalam estate (mis. BGDE1). Satu divisi dipegang tepat satu Asisten Divisi.
+model Division {
+  id        String  @id @default(cuid())
+  code      String  @unique
+  name      String
+  estateId  String
+  estate    Estate  @relation(fields: [estateId], references: [id])
+  asistenId String? @unique
+  asisten   User?   @relation("DivisionAsisten", fields: [asistenId], references: [id])
 }
 
 model Vendor {
