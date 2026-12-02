@@ -15,6 +15,11 @@ export type CaseFilters = {
   stage?: string;
   status?: "aktif" | "selesai" | "";
   garansi?: string;
+  /** Drill-down dari dashboard */
+  psm?: string;
+  divisi?: string;
+  bagian?: string;
+  kategori?: string;
   mine?: boolean;
   /** Hanya kasus yang tahapnya dipegang role user */
   giliran?: boolean;
@@ -39,6 +44,10 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     status: status === "aktif" || status === "selesai" ? status : "",
     garansi: one("garansi") || undefined,
     giliran: one("giliran") === "1",
+    psm: one("psm") || undefined,
+    divisi: one("divisi") || undefined,
+    bagian: one("bagian") || undefined,
+    kategori: one("kategori") || undefined,
     page: Math.max(1, Number(one("page") ?? 1) || 1),
   };
 }
@@ -58,6 +67,10 @@ function where(user: CurrentUser, f: CaseFilters): Prisma.CaseWhereInput {
     });
   }
   if (f.region) and.push({ region: { code: f.region } });
+  if (f.psm) and.push({ region: { psm: f.psm } });
+  if (f.divisi) and.push({ OR: [{ device: { division: f.divisi } }, { replacementDevice: { division: f.divisi } }] });
+  if (f.bagian) and.push(f.bagian === "Tidak diketahui" ? { OR: [{ damageType: null }, { damageType: "Tidak diketahui" }] } : { damageType: f.bagian });
+  if (f.kategori) and.push({ damageCategory: f.kategori === "BELUM" ? null : f.kategori });
   if (f.estate) and.push({ estate: { code: f.estate } });
   if (f.stage) and.push({ stage: f.stage as Stage });
   if (f.status === "aktif") and.push({ stage: { notIn: FINAL } });

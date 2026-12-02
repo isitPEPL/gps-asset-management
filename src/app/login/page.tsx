@@ -10,7 +10,7 @@ export default async function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           <p className="text-2xl font-bold text-brand-700">OPTR</p>
-          <p className="text-sm text-slate-500">GPS Worker Tracker Maintenance</p>
+          <p className="text-sm text-slate-500">GPS Asset Management System</p>
           <p className="mt-1 text-xs font-semibold tracking-wide text-ink-700">PT SMART Tbk</p>
         </div>
         <LoginForm />

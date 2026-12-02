@@ -12,7 +12,16 @@ export default async function DaftarKasusPage({ searchParams }: { searchParams: 
   const params = {
     q: filters.q, region: filters.region, estate: filters.estate, stage: filters.stage,
     garansi: filters.garansi, giliran: filters.giliran ? "1" : undefined,
+    psm: filters.psm, divisi: filters.divisi, bagian: filters.bagian, kategori: filters.kategori,
   };
+  const drill = [
+    filters.psm && `PSM ${filters.psm}`,
+    filters.divisi && `Divisi ${filters.divisi}`,
+    filters.bagian && `Part: ${filters.bagian}`,
+    filters.kategori && `Kategori: ${filters.kategori === "BELUM" ? "belum diperiksa" : filters.kategori === "DEVICE_ERROR" ? "Product Defect" : filters.kategori === "HUMAN_ERROR" ? "User Factor" : filters.kategori}`,
+    filters.status === "aktif" && "Status: aktif",
+    filters.status === "selesai" && "Status: selesai",
+  ].filter(Boolean) as string[];
 
   return (
     <>
@@ -21,6 +30,13 @@ export default async function DaftarKasusPage({ searchParams }: { searchParams: 
         subtitle={`${stats.total} kasus tercatat · ${stats.active} aktif · ${stats.done} selesai`}
         right={user.role === "ASISTEN_KEBUN" ? <Link href="/kasus/baru" className={buttonClass("primary")}>+ Buat laporan</Link> : undefined}
       />
+      {drill.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-900">
+          <span className="font-medium">Dari dashboard:</span>
+          {drill.map((d) => <span key={d} className="rounded-full bg-white px-2.5 py-0.5 text-xs ring-1 ring-brand-200">{d}</span>)}
+          <Link href="/kasus" className="ml-auto text-xs font-medium text-brand-700 hover:underline">Hapus filter</Link>
+        </div>
+      )}
       <Card className="mb-5 p-5">
         <CaseFilterBar
           basePath="/kasus"

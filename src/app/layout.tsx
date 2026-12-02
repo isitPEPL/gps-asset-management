@@ -6,7 +6,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "OPTR · GPS Worker Tracker Maintenance",
+  title: "OPTR · GPS Asset Management System",
   description: "Pemeliharaan GPS pekerja — pelaporan, verifikasi, perbaikan vendor dan QC.",
 };
 
