@@ -109,7 +109,7 @@ function Scope({ text, note }: { text: string; note: string }) {
 function QueueBanner({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <Link href="/kasus?giliran=1" className="mb-5 block rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 hover:bg-blue-100">
+    <Link href="/kasus?giliran=1" className="mb-5 block rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 hover:bg-brand-100">
       <span className="font-semibold">{count} kasus</span> menunggu tindakan Anda. Lihat daftar →
     </Link>
   );

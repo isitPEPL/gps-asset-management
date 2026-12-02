@@ -53,3 +53,71 @@ export async function updateDeviceAction(deviceId: string, input: DeviceEditInpu
     return fail(e);
   }
 }
+
+export type DeviceHistory = {
+  id: string;
+  imei: string;
+  assetNo: string | null;
+  backupCode: string | null;
+  kind: string;
+  status: string;
+  location: string;
+  psm: string | null;
+  division: string | null;
+  pemanen: string | null;
+  ownership: string | null;
+  vendor: string | null;
+  installDate: string | null;
+  installDateIso: string | null;
+  warrantyStartIso: string | null;
+  warrantyText: string;
+  replaces: string | null;
+  replacedBy: string | null;
+  loans: string[];
+  activeCase: { id: string; number: string; stage: string } | null;
+  events: { id: string; at: string; text: string; caseId: string | null; caseNumber: string | null }[];
+};
+
+/** Data popup "Riwayat perangkat" di Database GPS. */
+export async function getDeviceHistoryAction(imei: string): Promise<{ ok: true; data: DeviceHistory } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const { getDeviceDetail } = await import("@/lib/device-queries");
+  const { fmtDate, fmtDateTime } = await import("@/lib/format");
+  const { warrantyDaysLeft, warrantyEnd } = await import("@/lib/warranty");
+  const { STAGE_LABEL } = await import("@/lib/workflow");
+  const d = await getDeviceDetail(user, imei);
+  if (!d) return { ok: false, error: `IMEI ${imei} tidak ditemukan atau di luar cakupan Anda.` };
+  const left = warrantyDaysLeft(d.warrantyStart);
+  const active = [...d.cases, ...d.replacementFor][0];
+  return {
+    ok: true,
+    data: {
+      id: d.id,
+      imei: d.imei,
+      assetNo: d.assetNo,
+      backupCode: d.backupCode,
+      kind: d.kind,
+      status: d.status,
+      location:
+        d.kind === "BACKUP"
+          ? `Stok backup ${d.backupRegion?.code ?? "-"}`
+          : `${d.userEstate?.code ?? "-"} · ${d.userEstate?.region.code ?? "-"}${d.ownerEstate && d.ownerEstate.id !== d.userEstate?.id ? ` (asal ${d.ownerEstate.code})` : ""}`,
+      psm: d.userEstate?.region.psm ?? d.backupRegion?.psm ?? null,
+      division: d.division,
+      pemanen: d.pemanen,
+      ownership: d.ownership ?? (d.kind === "BACKUP" ? "Backup ROSIT" : null),
+      vendor: d.vendor?.name ?? null,
+      installDate: d.installDate ? fmtDate(d.installDate) : null,
+      installDateIso: d.installDate?.toISOString().slice(0, 10) ?? null,
+      warrantyStartIso: d.warrantyStart?.toISOString().slice(0, 10) ?? null,
+      warrantyText: d.warrantyStart
+        ? `${fmtDate(d.warrantyStart)} – ${fmtDate(warrantyEnd(d.warrantyStart))} · ${left ? `sisa ${left} hari` : "habis"}`
+        : "Tidak diketahui",
+      replaces: d.replaces?.imei ?? null,
+      replacedBy: d.replacedBy?.imei ?? null,
+      loans: d.loans.map((l) => `Dipinjam ${l.estate.code}${l.case ? ` untuk ${l.case.number}` : ""} sejak ${fmtDate(l.sentAt)}`),
+      activeCase: active ? { id: active.id, number: active.number, stage: STAGE_LABEL[active.stage as keyof typeof STAGE_LABEL] } : null,
+      events: d.events.map((e) => ({ id: e.id, at: fmtDateTime(e.occurredAt), text: e.description, caseId: e.case?.id ?? null, caseNumber: e.case?.number ?? null })),
+    },
+  };
+}

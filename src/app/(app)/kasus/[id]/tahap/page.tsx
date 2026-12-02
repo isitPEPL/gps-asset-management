@@ -47,10 +47,10 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
       />
       <p className="mb-4 text-sm font-medium text-slate-700">
         {c.number} · {c.estate.code} · IMEI {c.device.imei}
-        {c.replacementDevice && <span className="text-blue-700"> · Unit pengganti {c.replacementDevice.imei}</span>}
+        {c.replacementDevice && <span className="text-brand-700"> · Unit pengganti {c.replacementDevice.imei}</span>}
       </p>
       {stage === "PENGECEKAN_AWAL" && (
-        <div className="mb-5 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        <div className="mb-5 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900">
           Draf {c.number} · Lakukan pengecekan. Bila gangguan belum selesai, lanjutkan ke Berita Acara.
         </div>
       )}

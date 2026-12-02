@@ -66,3 +66,86 @@ export async function requestUploadAction(caseId: string, file: { name: string; 
     return { ok: false, error: "Penyimpanan file belum dikonfigurasi." };
   }
 }
+
+export type CaseSummary = {
+  id: string;
+  number: string;
+  stage: string;
+  stageLabel: string;
+  isFinal: boolean;
+  isDraft: boolean;
+  isImported: boolean;
+  owner: string | null;
+  canAct: boolean;
+  imei: string;
+  replacementImei: string | null;
+  estate: string;
+  region: string;
+  division: string | null;
+  reporter: string;
+  pemanen: string | null;
+  damageType: string | null;
+  category: string | null;
+  warranty: string | null;
+  outcome: string | null;
+  reportedAt: string;
+  closedAt: string | null;
+  chronology: string | null;
+  attachments: number;
+  timeline: { stage: string; label: string; role: string; date: string | null; state: "done" | "current" | "pending" }[];
+};
+
+/** Ringkasan kasus untuk popup "Detail Laporan" (mockup hal. 15). */
+export async function getCaseSummaryAction(caseId: string): Promise<{ ok: true; data: CaseSummary } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const c = await getCaseForUser(user, caseId);
+  if (!c) return { ok: false, error: "Kasus tidak ditemukan atau di luar cakupan Anda." };
+  const { HAPPY_PATH, STAGE_LABEL, STAGE_OWNER, isFinal } = await import("@/lib/workflow");
+  const { ROLE_LABEL } = await import("@/lib/roles");
+  const { WARRANTY_LABEL, OUTCOME_LABEL, DAMAGE_CATEGORIES } = await import("@/lib/checklists");
+  const { fmtDateTime, fmtDate } = await import("@/lib/format");
+  const stage = c.stage as keyof typeof STAGE_LABEL;
+  const path = stage === "SELESAI_DI_ESTATE" ? (["PENGECEKAN_AWAL"] as const) : HAPPY_PATH;
+  const lastDate = (s: string) => {
+    const step = [...c.steps].reverse().find((st) => st.stage === s);
+    const log = [...c.logs].reverse().find((l) => l.stage === s);
+    return step ? fmtDate(step.submittedAt) : log ? fmtDate(log.createdAt) : null;
+  };
+  const owner = STAGE_OWNER[stage];
+  return {
+    ok: true,
+    data: {
+      id: c.id,
+      number: c.number,
+      stage,
+      stageLabel: STAGE_LABEL[stage],
+      isFinal: isFinal(stage),
+      isDraft: c.isDraft,
+      isImported: c.isImported,
+      owner: owner ? ROLE_LABEL[owner] : null,
+      canAct: owner === user.role,
+      imei: c.device.imei,
+      replacementImei: c.replacementDevice?.imei ?? null,
+      estate: c.estate.code,
+      region: c.region.code,
+      division: (c.replacementDevice ?? c.device).division,
+      reporter: c.reporter.name,
+      pemanen: c.pemanen,
+      damageType: c.damageType,
+      category: DAMAGE_CATEGORIES.find((d) => d.value === c.damageCategory)?.label ?? null,
+      warranty: c.warrantyStatus ? WARRANTY_LABEL[c.warrantyStatus] : null,
+      outcome: c.outcome ? OUTCOME_LABEL[c.outcome] : null,
+      reportedAt: fmtDateTime(c.reportedAt),
+      closedAt: c.closedAt ? fmtDateTime(c.closedAt) : null,
+      chronology: c.chronology,
+      attachments: c.attachments.length,
+      timeline: path.map((s) => {
+        const o = STAGE_OWNER[s];
+        const idx = path.indexOf(s as never);
+        const cur = path.indexOf(stage as never);
+        const state: "done" | "current" | "pending" = s === stage ? "current" : isFinal(stage) || (cur >= 0 && idx < cur) ? "done" : "pending";
+        return { stage: s, label: STAGE_LABEL[s], role: o ? ROLE_LABEL[o] : "", date: lastDate(s), state };
+      }),
+    },
+  };
+}

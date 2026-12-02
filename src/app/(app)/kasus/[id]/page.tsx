@@ -74,8 +74,8 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
                 const step = lastStepAt(s);
                 const role = STAGE_OWNER[s];
                 return (
-                  <li key={s} className={`flex items-center gap-3 px-5 py-2.5 text-sm ${current ? "bg-blue-50/70" : ""}`}>
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${done ? "bg-green-600" : current ? "bg-blue-600" : "bg-slate-300"}`} />
+                  <li key={s} className={`flex items-center gap-3 px-5 py-2.5 text-sm ${current ? "bg-brand-50/70" : ""}`}>
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${done ? "bg-green-600" : current ? "bg-brand-600" : "bg-slate-300"}`} />
                     <span className="w-28 shrink-0 text-xs text-slate-500">{step ? fmtDate(step.submittedAt) : "—"}</span>
                     <span className="w-28 shrink-0 font-medium text-slate-800">{role ? ROLE_LABEL[role] : ""}</span>
                     <span className="flex-1 text-slate-700">{STAGE_LABEL[s]}</span>

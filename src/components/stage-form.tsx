@@ -111,7 +111,7 @@ export function StageForm(props: StageFormProps) {
             <label className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-slate-800">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 accent-blue-700"
+                className="mt-0.5 h-4 w-4 accent-brand-700"
                 checked={v.checked}
                 onChange={(e) => setChecklist((c) => ({ ...c, [item.key]: { ...v, checked: e.target.checked } }))}
               />
@@ -291,7 +291,7 @@ function VendorFields({ data, set, suggestion, existingReplacement }: { data: Re
         <div className="flex gap-4 text-sm">
           {[["DAPAT", "Dapat diperbaiki"], ["TIDAK_DAPAT", "Tidak dapat diperbaiki"]].map(([v, l]) => (
             <label key={v} className="flex items-center gap-1.5">
-              <input type="radio" className="accent-blue-700" checked={data.hasil === v} onChange={() => set("hasil", v)} /> {l}
+              <input type="radio" className="accent-brand-700" checked={data.hasil === v} onChange={() => set("hasil", v)} /> {l}
             </label>
           ))}
         </div>
@@ -318,7 +318,7 @@ function VendorFields({ data, set, suggestion, existingReplacement }: { data: Re
           <div className="flex flex-wrap gap-3 pt-1.5 text-sm">
             {(Object.keys(WARRANTY_LABEL) as (keyof typeof WARRANTY_LABEL)[]).map((k) => (
               <label key={k} className="flex items-center gap-1.5">
-                <input type="radio" className="accent-blue-700" checked={ws === k} onChange={() => set("warrantyStatus", k)} /> {WARRANTY_LABEL[k]}
+                <input type="radio" className="accent-brand-700" checked={ws === k} onChange={() => set("warrantyStatus", k)} /> {WARRANTY_LABEL[k]}
               </label>
             ))}
           </div>
@@ -329,7 +329,7 @@ function VendorFields({ data, set, suggestion, existingReplacement }: { data: Re
           )}
         </div>
       </div>
-      <div className="rounded-md border border-blue-100 bg-blue-50/60 p-4">
+      <div className="rounded-md border border-brand-100 bg-brand-50/60 p-4">
         <p className="mb-1 text-sm font-semibold text-slate-900">GPS ke estate</p>
         {existingReplacement ? (
           <p className="text-sm text-slate-700">
@@ -346,11 +346,11 @@ function VendorFields({ data, set, suggestion, existingReplacement }: { data: Re
                     key={o.value}
                     className={cn(
                       "flex cursor-pointer gap-2.5 rounded-md border bg-white p-3 text-sm",
-                      outcome === o.value ? "border-blue-600 ring-1 ring-blue-600" : "border-slate-200",
+                      outcome === o.value ? "border-brand-600 ring-1 ring-brand-600" : "border-slate-200",
                       disabled && "cursor-not-allowed opacity-50",
                     )}
                   >
-                    <input type="radio" className="mt-0.5 accent-blue-700" disabled={disabled} checked={outcome === o.value} onChange={() => set("outcome", o.value)} />
+                    <input type="radio" className="mt-0.5 accent-brand-700" disabled={disabled} checked={outcome === o.value} onChange={() => set("outcome", o.value)} />
                     <span>
                       <span className="font-medium text-slate-900">{o.label}</span>
                       <span className="block text-xs text-slate-500">{o.hint}</span>

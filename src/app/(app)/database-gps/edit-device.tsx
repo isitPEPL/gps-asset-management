@@ -10,8 +10,10 @@ import { updateDeviceAction } from "./actions";
 /** OPTR: lengkapi No. aset, divisi, tanggal install & tanggal beli (garansi). */
 export function EditDeviceButton({
   device,
+  onDone,
 }: {
   device: { id: string; imei: string; assetNo: string | null; division: string | null; installDate: string | null; warrantyStart: string | null };
+  onDone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -28,6 +30,7 @@ export function EditDeviceButton({
       toast.success(`Data IMEI ${device.imei} diperbarui.`);
       setOpen(false);
       router.refresh();
+      onDone?.();
     });
   }
 

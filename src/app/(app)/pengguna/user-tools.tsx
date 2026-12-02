@@ -86,7 +86,7 @@ function AddUserModal({ estates, regions, onClose }: { estates: EstateOpt[]; reg
                   <label key={r.id} className="flex items-center gap-2">
                     <input
                       type="checkbox"
-                      className="accent-blue-700"
+                      className="accent-brand-700"
                       checked={regionIds.includes(r.id)}
                       onChange={(e) => setRegionIds((ids) => (e.target.checked ? [...ids, r.id] : ids.filter((x) => x !== r.id)))}
                     />
@@ -113,7 +113,7 @@ export function ResetPasswordButton({ userId, name }: { userId: string; name: st
   const [pending, start] = useTransition();
   return (
     <button
-      className="font-medium text-blue-700 hover:underline disabled:opacity-50"
+      className="font-medium text-brand-700 hover:underline disabled:opacity-50"
       disabled={pending}
       onClick={() => {
         const pw = window.prompt(`Password baru untuk ${name} (minimal 8 karakter):`);
@@ -137,7 +137,7 @@ export function EditUserButton({ userId, name, email }: { userId: string; name: 
   const router = useRouter();
   return (
     <>
-      <button className="mr-3 font-medium text-blue-700 hover:underline" onClick={() => setOpen(true)}>Edit</button>
+      <button className="mr-3 font-medium text-brand-700 hover:underline" onClick={() => setOpen(true)}>Edit</button>
       {open && (
         <Modal title="Edit akun" subtitle="Ganti nama dan email akun (mis. akun placeholder → orang sebenarnya)." onClose={() => setOpen(false)}>
           <form

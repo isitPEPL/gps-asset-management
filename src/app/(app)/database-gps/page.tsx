@@ -1,32 +1,27 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
-import { listDevices, getDeviceDetail, parseDeviceFilters } from "@/lib/device-queries";
+import { listDevices, parseDeviceFilters } from "@/lib/device-queries";
 import { filterOptions } from "@/lib/case-queries";
-import { warrantyDaysLeft, warrantyEnd } from "@/lib/warranty";
-import { fmtDate, fmtDateTime } from "@/lib/format";
-import { STAGE_LABEL, type Stage } from "@/lib/workflow";
-import { Badge, Button, Card, CardHeader, EmptyState, Input, PageHeader, Select, buttonClass, cn } from "@/components/ui";
+import { warrantyDaysLeft } from "@/lib/warranty";
+import { Button, Card, CardHeader, EmptyState, Input, PageHeader, Select, buttonClass, cn } from "@/components/ui";
 import { DeviceStatusBadge } from "@/components/device-badges";
 import { DeviceTools } from "./device-tools";
-import { DecisionButtons } from "./decision-buttons";
-import { EditDeviceButton } from "./edit-device";
 import { prisma } from "@/lib/db";
-import { DeviceSelectionProvider, PanelNav, RiwayatCell, ScrollToPanelOnChange, SelectableRow } from "./device-selection";
+import { DeviceHistoryProvider, RiwayatCell, SelectableRow } from "./device-selection";
 
 export default async function DatabaseGpsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const f = parseDeviceFilters(await searchParams);
-  const [list, options, selected, psmRows] = await Promise.all([
+  const [list, options, psmRows] = await Promise.all([
     listDevices(user, f),
     filterOptions(user),
-    f.imei ? getDeviceDetail(user, f.imei) : Promise.resolve(null),
     prisma.region.findMany({ distinct: ["psm"], select: { psm: true }, orderBy: { psm: "asc" } }),
   ]);
   const psmList = psmRows.map((r) => r.psm).filter((p): p is string => !!p);
   const isOptr = user.role === "OPTR";
   const qs = (extra: Record<string, string | number | undefined>) => {
     const sp = new URLSearchParams();
-    const all = { q: f.q, psm: f.psm, estate: f.estate, region: f.region, status: f.status, page: f.page, imei: f.imei, ...extra };
+    const all = { q: f.q, psm: f.psm, estate: f.estate, region: f.region, status: f.status, page: f.page, ...extra };
     for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== "" && !(k === "page" && v === 1)) sp.set(k, String(v));
     const s = sp.toString();
     return `/database-gps${s ? `?${s}` : ""}`;
@@ -75,7 +70,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
         </form>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {(["AKTIF", "REPAIR", "BACKUP", "DIGANTI_MENUNGGU", "HILANG", "AFKIR"] as const).map((s) => (
-            <Link key={s} href={qs({ status: f.status === s ? undefined : s, page: 1, imei: undefined })} className={cn("rounded", f.status === s && "ring-2 ring-blue-300")}>
+            <Link key={s} href={qs({ status: f.status === s ? undefined : s, page: 1, imei: undefined })} className={cn("rounded", f.status === s && "ring-2 ring-brand-300")}>
               <DeviceStatusBadge status={s} />
               <span className="ml-1 text-slate-600">{list.stats.byStatus[s]}</span>
             </Link>
@@ -84,9 +79,9 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
         {isOptr && <DeviceTools regions={options.regions} estates={options.estates} />}
       </Card>
 
-      <DeviceSelectionProvider>
+      <DeviceHistoryProvider isOptr={isOptr} initialImei={f.imei}>
       <Card className="mb-5 scroll-mt-4" id="daftar-perangkat">
-        <CardHeader title="Daftar perangkat" subtitle="Klik baris untuk melihat riwayat perangkat" right={<span className="text-xs text-slate-500">{list.total} perangkat</span>} />
+        <CardHeader title="Daftar perangkat" subtitle="Klik baris untuk membuka riwayat perangkat" right={<span className="text-xs text-slate-500">{list.total} perangkat</span>} />
         {list.rows.length === 0 ? (
           <EmptyState>Tidak ada perangkat yang cocok.</EmptyState>
         ) : (
@@ -108,7 +103,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                   const left = warrantyDaysLeft(d.warrantyStart);
                   const moved = d.ownerEstateId && d.userEstateId && d.ownerEstateId !== d.userEstateId;
                   return (
-                    <SelectableRow key={d.id} imei={d.imei} href={qs({ imei: d.imei })} selected={f.imei === d.imei}>
+                    <SelectableRow key={d.id} imei={d.imei}>
                       <td className="px-4 py-2.5">
                         <p className="font-medium text-slate-900">{d.imei}</p>
                         <p className="text-xs text-slate-500">{d.assetNo ?? d.backupCode ?? "-"}</p>
@@ -123,7 +118,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                       <td className="px-4 py-2.5">{left === null ? "-" : left > 0 ? <span className="text-slate-700">Warranty · {left} hr</span> : <span className="text-red-700">Habis</span>}</td>
                       <td className="px-4 py-2.5"><DeviceStatusBadge status={d.status} /></td>
                       <td className="px-4 py-2.5 text-right">
-                        <RiwayatCell imei={d.imei} selected={f.imei === d.imei} />
+                        <RiwayatCell imei={d.imei} />
                       </td>
                     </SelectableRow>
                   );
@@ -141,88 +136,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
         </div>
       </Card>
 
-      {f.imei && (
-        <section id="riwayat" className="scroll-mt-4">
-        <ScrollToPanelOnChange imei={f.imei} />
-        <PanelNav closeHref={qs({ imei: undefined })} />
-        <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-          {!selected ? (
-            <Card className="p-5 text-sm text-slate-500 lg:col-span-2">IMEI {f.imei} tidak ditemukan atau di luar cakupan Anda.</Card>
-          ) : (
-            <>
-              <Card className="h-fit">
-                <CardHeader title={`IMEI terpilih · ${selected.imei}`} />
-                <div className="space-y-1.5 p-5 text-sm text-slate-700">
-                  <p>No. aset: {selected.assetNo ?? "-"}{selected.backupCode && ` · ${selected.backupCode}`}</p>
-                  {selected.kind === "BACKUP" ? (
-                    <p>Stok backup region {selected.backupRegion?.code ?? "-"}</p>
-                  ) : (
-                    <p>Estate: {selected.userEstate?.code ?? "-"} · {selected.userEstate?.region.code ?? "-"}{selected.ownerEstate && selected.ownerEstate.id !== selected.userEstate?.id && ` (asal ${selected.ownerEstate.code})`}</p>
-                  )}
-                  <p>Divisi: {selected.division ?? "-"}{selected.userEstate?.region.psm && ` · PSM ${selected.userEstate.region.psm}`}</p>
-                  <p>Pemanen: {selected.pemanen ?? "-"}</p>
-                  <p>Kepemilikan: {selected.ownership ?? (selected.kind === "BACKUP" ? "Backup ROSIT" : "-")}</p>
-                  <p>Vendor: {selected.vendor?.name ?? "-"}</p>
-                  <p>Tgl instalasi: {fmtDate(selected.installDate)}</p>
-                  <p>
-                    Garansi: {selected.warrantyStart ? `${fmtDate(selected.warrantyStart)} – ${fmtDate(warrantyEnd(selected.warrantyStart))}` : "-"}
-                    {" · "}
-                    {(() => { const l = warrantyDaysLeft(selected.warrantyStart); return l === null ? "-" : l > 0 ? `sisa ${l} hari` : "habis"; })()}
-                  </p>
-                  <div className="pt-1"><DeviceStatusBadge status={selected.status} /></div>
-                  {selected.replaces && <p className="text-xs text-slate-500">Menggantikan IMEI <Link className="text-blue-700 hover:underline" href={qs({ imei: selected.replaces.imei })}>{selected.replaces.imei}</Link></p>}
-                  {selected.replacedBy && <p className="text-xs text-slate-500">Digantikan oleh IMEI <Link className="text-blue-700 hover:underline" href={qs({ imei: selected.replacedBy.imei })}>{selected.replacedBy.imei}</Link></p>}
-                  {selected.loans.map((l) => (
-                    <p key={l.id} className="text-xs text-blue-800">Sedang dipinjam {l.estate.code}{l.case && ` untuk ${l.case.number}`} sejak {fmtDate(l.sentAt)}</p>
-                  ))}
-                  {[...selected.cases, ...selected.replacementFor].slice(0, 1).map((c) => (
-                    <div key={c.id} className="pt-2">
-                      <Badge tone="warn">Kasus aktif {c.number} · {STAGE_LABEL[c.stage as Stage]}</Badge>
-                      <Link href={`/kasus/${c.id}`} className={buttonClass("primary", "mt-3 w-full")}>Buka detail kasus</Link>
-                    </div>
-                  ))}
-                  {isOptr && selected.status === "DIGANTI_MENUNGGU" && <DecisionButtons deviceId={selected.id} imei={selected.imei} />}
-                  {isOptr && (
-                    <EditDeviceButton
-                      device={{
-                        id: selected.id, imei: selected.imei, assetNo: selected.assetNo, division: selected.division,
-                        installDate: selected.installDate?.toISOString().slice(0, 10) ?? null,
-                        warrantyStart: selected.warrantyStart?.toISOString().slice(0, 10) ?? null,
-                      }}
-                    />
-                  )}
-                </div>
-              </Card>
-              <Card>
-                <CardHeader title="Riwayat perangkat" subtitle="Terbaru di atas" />
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[480px] text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-600">
-                        <th className="px-4 py-2">Tanggal</th>
-                        <th className="px-4 py-2">Perubahan / aktivitas</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selected.events.map((e) => (
-                        <tr key={e.id} className="border-b border-slate-100 last:border-0 align-top">
-                          <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{fmtDateTime(e.occurredAt)}</td>
-                          <td className="px-4 py-2.5 text-slate-700">
-                            {e.description}
-                            {e.case && <Link href={`/kasus/${e.case.id}`} className="ml-2 text-xs text-blue-700 hover:underline">{e.case.number}</Link>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            </>
-          )}
-        </div>
-        </section>
-      )}
-      </DeviceSelectionProvider>
+      </DeviceHistoryProvider>
     </>
   );
 }

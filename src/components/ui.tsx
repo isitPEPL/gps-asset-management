@@ -8,10 +8,10 @@ export function cn(...inputs: ClassValue[]) {
 
 type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 const BUTTON: Record<ButtonVariant, string> = {
-  primary: "bg-blue-700 text-white hover:bg-blue-800 border-blue-700",
+  primary: "bg-brand-700 text-white hover:bg-brand-800 border-brand-700",
   secondary: "bg-white text-slate-800 hover:bg-slate-50 border-slate-300",
   danger: "bg-white text-red-700 hover:bg-red-50 border-red-400",
-  ghost: "bg-transparent text-blue-700 hover:bg-blue-50 border-transparent",
+  ghost: "bg-transparent text-brand-700 hover:bg-brand-50 border-transparent",
 };
 
 export function buttonClass(variant: ButtonVariant = "primary", className?: string) {
@@ -48,7 +48,7 @@ const BADGE: Record<Tone | "neutral" | "blue", string> = {
   bad: "bg-red-50 text-red-700 border-red-200",
   info: "bg-slate-50 text-slate-600 border-slate-200",
   neutral: "bg-slate-100 text-slate-700 border-slate-200",
-  blue: "bg-blue-50 text-blue-700 border-blue-200",
+  blue: "bg-ink-50 text-ink-800 border-ink-300",
 };
 
 export function Badge({ tone = "neutral", className, children }: { tone?: keyof typeof BADGE; className?: string; children: React.ReactNode }) {
@@ -64,7 +64,7 @@ export function Label({ children, required, htmlFor }: { children: React.ReactNo
   );
 }
 
-const field = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-500";
+const field = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-500";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(field, className)} {...props} />;

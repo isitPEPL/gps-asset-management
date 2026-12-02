@@ -85,7 +85,7 @@ export function StepSummary({ step, fileUrls, compact }: { step: Step; fileUrls:
                 <img src={fileUrls[a.path]} alt={a.name} className="h-20 w-20 rounded border border-slate-200 object-cover" />
               </a>
             ) : (
-              <a key={a.id} href={fileUrls[a.path] ?? "#"} target="_blank" rel="noreferrer" className="rounded border border-slate-200 px-2 py-1 text-xs text-blue-700 hover:underline">
+              <a key={a.id} href={fileUrls[a.path] ?? "#"} target="_blank" rel="noreferrer" className="rounded border border-slate-200 px-2 py-1 text-xs text-brand-700 hover:underline">
                 {a.name}
               </a>
             ),

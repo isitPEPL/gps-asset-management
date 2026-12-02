@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **29 Nov 2026** (data dummy diganti data asli GPS SSH, nama pemanen disamarkan). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
+> Terakhir diperbarui: **2 Des 2026** (popup Detail Laporan & Riwayat perangkat, warna merek SMART Tbk). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
 
 ---
 
@@ -218,6 +218,13 @@ Pola penting:
 - Fitur baru: kolom Divisi/Pemanen/Kepemilikan + filter PSM + cari divisi/pemanen di Database GPS, badge Afkir, **Edit perangkat** (OPTR: No. aset, divisi, tgl install, tgl beli/garansi), **Edit user** (nama/email), label "Data impor" + kronologi di Detail Kasus, timeline menandai tahap sebelum tahap aktif sebagai selesai.
 - Perbaikan: Vendor kini melihat kasus impor (cakupan vendor = step SEND_TO_VENDOR **atau** tahap Vendor/QC/ROSIT pasca-QC **atau** kasus impor yang punya log vendor).
 - Diuji: dashboard 3 role dengan data asli, riwayat perangkat impor, Vendor melanjutkan kasus impor → QC OPTR.
+
+### Permintaan senior (2 Des 2026)
+- **"Lihat detail"** di semua tabel kasus → **popup Detail Laporan** (mockup hal. 15): status, info, timeline, tombol *Lanjut Laporan* (→ halaman Detail Kasus) & *Kerjakan [tahap]* bila role pemegang tahap. Komponen: `src/components/case-detail-popup.tsx`, data dari `getCaseSummaryAction`.
+- **"Lihat riwayat"** di Database GPS → **popup Riwayat perangkat** (panel di bawah tabel dihapus). Edit perangkat & keputusan IMEI lama terbuka di atas popup dan memuat ulang isinya. `?imei=` di URL membuka popup otomatis. Komponen: `database-gps/device-selection.tsx`, data dari `getDeviceHistoryAction`.
+- `Modal` kini dirender lewat portal ke `<body>` (tidak mewarisi gaya tabel), bisa ditutup dengan ×, klik latar, atau Esc.
+- **Warna merek PT SMART Tbk** (diambil dari smart-tbk.com): merah utama `#A80A0F`, merah logo `#D63937`/`#ED1C24`, abu `#404041`. Didefinisikan sebagai `brand-*` dan `ink-*` di `src/app/globals.css`; semua `blue-*` diganti `brand-*`; badge informasi (tahap) memakai abu `ink-*` agar tidak terbaca sebagai error. Garis merah di atas header/popup/login, "PT SMART Tbk" di sidebar & login.
+- ⚠️ **Data online sudah mulai dipakai** (ada kasus baru GPS-2026-270 dibuat 30 Nov setelah impor) → **jangan jalankan `npm run db:import`/`db:seed` lagi** tanpa persetujuan user.
 
 ## 7. Status git
 

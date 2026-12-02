@@ -13,7 +13,7 @@ const OPTIONS = [
 ] as const;
 
 /** OPTR memutuskan IMEI lama yang digantikan vendor. */
-export function DecisionButtons({ deviceId, imei }: { deviceId: string; imei: string }) {
+export function DecisionButtons({ deviceId, imei, onDone }: { deviceId: string; imei: string; onDone?: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -34,6 +34,7 @@ export function DecisionButtons({ deviceId, imei }: { deviceId: string; imei: st
                 if (res.ok) {
                   toast.success(`IMEI ${imei}: ${o.label}.`);
                   router.refresh();
+                  onDone?.();
                 } else toast.error(res.error);
               });
             }}

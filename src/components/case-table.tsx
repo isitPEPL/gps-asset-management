@@ -4,6 +4,7 @@ import { STAGE_LABEL, STAGE_OWNER, type Stage } from "@/lib/workflow";
 import { WARRANTY_LABEL } from "@/lib/checklists";
 import { fmtDate } from "@/lib/format";
 import { Badge, EmptyState, buttonClass } from "./ui";
+import { CaseDetailButton } from "./case-detail-popup";
 
 export function StageBadge({ stage, isDraft }: { stage: Stage; isDraft?: boolean }) {
   if (isDraft && stage === "PENGECEKAN_AWAL") return <Badge tone="info">Draf</Badge>;
@@ -55,9 +56,7 @@ export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: {
                 </td>
               )}
               <td className="px-4 py-3 text-right">
-                <Link href={`/kasus/${c.id}`} className="font-medium text-blue-700 hover:underline">
-                  Lihat detail
-                </Link>
+                <CaseDetailButton caseId={c.id} />
               </td>
             </tr>
           ))}

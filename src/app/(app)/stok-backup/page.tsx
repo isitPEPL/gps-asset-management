@@ -75,7 +75,7 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
               {data.needs.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
                   <span>
-                    <Link href={`/kasus/${c.id}`} className="font-medium text-blue-700 hover:underline">{c.number}</Link>
+                    <Link href={`/kasus/${c.id}`} className="font-medium text-brand-700 hover:underline">{c.number}</Link>
                     <span className="ml-2 text-slate-600">{c.estate.code} · IMEI {c.device.imei} · {STAGE_LABEL[c.stage as Stage]}</span>
                   </span>
                   <span className="text-xs text-slate-500">Dilaporkan {fmtDate(c.reportedAt)}</span>

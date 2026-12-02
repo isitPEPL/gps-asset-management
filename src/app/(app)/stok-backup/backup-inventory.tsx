@@ -72,7 +72,7 @@ export function BackupInventory({
                 <td className="px-4 py-2.5 text-slate-700">
                   {u.loan ? (
                     <>
-                      {u.loan.case ? <Link href={`/kasus/${u.loan.case.id}`} className="text-blue-700 hover:underline">{u.loan.case.number}</Link> : "Tanpa kasus"}
+                      {u.loan.case ? <Link href={`/kasus/${u.loan.case.id}`} className="text-brand-700 hover:underline">{u.loan.case.number}</Link> : "Tanpa kasus"}
                       <span className="block text-xs text-slate-500">Dikirim {u.loan.sentAt}{u.loan.reference && ` · ${u.loan.reference}`}</span>
                     </>
                   ) : (
@@ -82,9 +82,9 @@ export function BackupInventory({
                 {canAct && (
                   <td className="px-4 py-2.5 text-right">
                     {u.loan ? (
-                      <button className="font-medium text-blue-700 hover:underline disabled:opacity-50" disabled={pending} onClick={() => doReturn(u)}>Catat kembali</button>
+                      <button className="font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={pending} onClick={() => doReturn(u)}>Catat kembali</button>
                     ) : (
-                      <button className="font-medium text-blue-700 hover:underline" onClick={() => setSending(u)}>Kirim backup</button>
+                      <button className="font-medium text-brand-700 hover:underline" onClick={() => setSending(u)}>Kirim backup</button>
                     )}
                   </td>
                 )}

@@ -27,7 +27,7 @@ export function SidebarNav({ role, horizontal }: { role: Role; horizontal?: bool
           href={i.href}
           className={cn(
             "block whitespace-nowrap rounded-md px-3 py-2 text-sm",
-            isActive(i.href) ? "bg-blue-50 font-medium text-blue-700" : "text-slate-700 hover:bg-slate-50",
+            isActive(i.href) ? "bg-brand-50 font-medium text-brand-700" : "text-slate-700 hover:bg-slate-50",
           )}
         >
           {i.label}

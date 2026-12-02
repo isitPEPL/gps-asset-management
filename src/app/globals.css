@@ -4,6 +4,28 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Palet merek PT SMART Tbk (dari smart-tbk.com: merah utama #A80A0F, merah logo #D63937/#ED1C24, abu #404041). */
+@theme {
+  --color-brand-50: #fdf3f3;
+  --color-brand-100: #fbe4e4;
+  --color-brand-200: #f6c4c5;
+  --color-brand-300: #ee9597;
+  --color-brand-400: #e2595c;
+  --color-brand-500: #d63937;
+  --color-brand-600: #c01d22;
+  --color-brand-700: #a80a0f;
+  --color-brand-800: #8a0a0e;
+  --color-brand-900: #6e0d10;
+  --color-ink-50: #f6f6f6;
+  --color-ink-100: #ececec;
+  --color-ink-200: #d6d6d7;
+  --color-ink-300: #b4b4b5;
+  --color-ink-600: #59585a;
+  --color-ink-700: #404041;
+  --color-ink-800: #39393a;
+  --color-ink-900: #231f20;
+}
+
 body {
   background: #f8fafc;
   color: #0f172a;

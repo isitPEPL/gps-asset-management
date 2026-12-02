@@ -48,7 +48,7 @@ function AddDevice({ regions, estates, onClose }: { regions: string[]; estates: 
         <div className="flex gap-4 text-sm">
           {(["OPERASIONAL", "BACKUP"] as const).map((k) => (
             <label key={k} className="flex items-center gap-1.5">
-              <input type="radio" className="accent-blue-700" checked={kind === k} onChange={() => setKind(k)} /> {k === "OPERASIONAL" ? "GPS operasional" : "Unit backup ROSIT"}
+              <input type="radio" className="accent-brand-700" checked={kind === k} onChange={() => setKind(k)} /> {k === "OPERASIONAL" ? "GPS operasional" : "Unit backup ROSIT"}
             </label>
           ))}
         </div>
@@ -122,7 +122,7 @@ function ImportCsv({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={download}>Unduh template</Button>
-          <label className="inline-flex cursor-pointer items-center rounded-md border border-blue-700 bg-blue-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-800">
+          <label className="inline-flex cursor-pointer items-center rounded-md border border-brand-700 bg-brand-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-800">
             {pending ? "Mengimpor..." : "Pilih file CSV"}
             <input type="file" accept=".csv,text/csv" className="hidden" disabled={pending} onChange={(e) => handle(e.target.files?.[0])} />
           </label>

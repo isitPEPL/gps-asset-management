@@ -6,15 +6,16 @@ import { LoginForm } from "./login-form";
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/");
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+    <main className="flex min-h-screen items-center justify-center border-t-4 border-brand-700 bg-slate-50 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <p className="text-2xl font-bold text-blue-700">OPTR</p>
+          <p className="text-2xl font-bold text-brand-700">OPTR</p>
           <p className="text-sm text-slate-500">GPS Worker Tracker Maintenance</p>
+          <p className="mt-1 text-xs font-semibold tracking-wide text-ink-700">PT SMART Tbk</p>
         </div>
         <LoginForm />
         {DEMO_MODE && (
-          <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-4 text-xs text-slate-600">
+          <div className="mt-4 rounded-lg border border-brand-100 bg-brand-50 p-4 text-xs text-slate-600">
             <p className="mb-2 font-semibold text-slate-800">Akun demo (password: demo12345)</p>
             <ul className="space-y-1">
               {Object.values(DEMO_ACCOUNTS).map((a) => (

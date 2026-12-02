@@ -30,9 +30,9 @@ export default async function DaftarKasusPage({ searchParams }: { searchParams: 
           show={{ region: options.regions.length > 1, stage: true, garansi: true }}
         />
         <div className="mt-3 flex gap-2 text-xs">
-          <Link href="/kasus" className={!filters.giliran ? "font-semibold text-blue-700" : "text-slate-500 hover:underline"}>Semua kasus</Link>
+          <Link href="/kasus" className={!filters.giliran ? "font-semibold text-brand-700" : "text-slate-500 hover:underline"}>Semua kasus</Link>
           <span className="text-slate-300">|</span>
-          <Link href="/kasus?giliran=1" className={filters.giliran ? "font-semibold text-blue-700" : "text-slate-500 hover:underline"}>Menunggu tindakan saya</Link>
+          <Link href="/kasus?giliran=1" className={filters.giliran ? "font-semibold text-brand-700" : "text-slate-500 hover:underline"}>Menunggu tindakan saya</Link>
         </div>
       </Card>
       <Card>

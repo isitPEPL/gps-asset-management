@@ -19,7 +19,7 @@ export function RoleSwitcher({ current }: { current: Role }) {
             onClick={() => start(() => switchRoleAction(r))}
             className={cn(
               "rounded px-2.5 py-1 text-xs",
-              r === current ? "border border-blue-600 bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-50",
+              r === current ? "border border-brand-600 bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-50",
             )}
           >
             {DEMO_ACCOUNTS[r].label}
