@@ -1,6 +1,8 @@
-# OPTR · GPS Worker Tracker Maintenance
+# OPTR · GPS Asset Management System
 
 > **Melanjutkan proyek ini? Baca [HANDOFF.md](HANDOFF.md) dulu.**
+>
+> Dua versi: **Advanced** https://optr-gps-asset-management-system.vercel.app (branch `main`) · **Simple** https://optr-gps-asset-management-system-simple.vercel.app (branch `simple`, dibekukan). Satu database yang sama.
 
 Prototipe web app untuk alur pemeliharaan GPS pekerja kebun: pelaporan oleh Asisten Kebun, verifikasi ROSIT/REGMIS, pemeriksaan OPTR, perbaikan Vendor (CAVEO), QC, dan penerimaan kembali di estate.
 

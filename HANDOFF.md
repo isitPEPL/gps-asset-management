@@ -1,9 +1,36 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **2 Des 2026** (popup Detail Laporan & Riwayat perangkat, warna merek SMART Tbk). Status: **Fase 1 & 2 selesai dan diuji, sudah online di https://smart-optr-gps-tracker.vercel.app, Fase 3 belum dikerjakan.**
+> Terakhir diperbarui: **2 Des 2026** (dua versi: Advanced & Simple, login Asisten Divisi, dashboard grafik).
 
 ---
+
+## ⭐ Dua versi aplikasi (sejak 2 Des 2026)
+
+| | **Advanced** (dikembangkan) | **Simple** (dibekukan) |
+|---|---|---|
+| Link | https://optr-gps-asset-management-system.vercel.app (link lama `smart-optr-gps-tracker.vercel.app` dialihkan ke sini) | https://optr-gps-asset-management-system-simple.vercel.app (juga `-si.vercel.app`) |
+| Kode | branch `main` | branch `simple` (tag `v1-simple` = titik beku asli, + 1 perbaikan login) |
+| Project Vercel | `smart-optr-gps-tracker` | `optr-gps-asset-management-system-simple` |
+| Folder lokal | `smart-optr-gps-tracker/` | `../optr-simple/` (git worktree branch `simple`, sudah di-link ke project Simple) |
+| Deploy | `npx vercel deploy --prod --yes` di folder `smart-optr-gps-tracker` | `npx vercel deploy --prod --yes` di folder `optr-simple` |
+| Database | **sama** (Supabase yang sama, data sinkron) | **sama** |
+
+Aturan:
+- Perubahan database di Advanced **hanya boleh menambah** (tabel/kolom baru), jangan ubah/hapus kolom lama — versi Simple memakai DB yang sama.
+- Perbaikan bug yang juga perlu di Simple: commit di `main`, lalu `git cherry-pick` ke branch `simple` (di folder `optr-simple`), deploy dari folder itu.
+- Login menerima beberapa domain: `trustedOrigins` di `src/lib/auth.ts` = `BETTER_AUTH_URL` + `VERCEL_PROJECT_PRODUCTION_URL` (otomatis dari Vercel) + `BETTER_AUTH_TRUSTED_ORIGINS` (env, dipisah koma). Vercel CLI baru **tidak bisa menghapus env tanpa persetujuan manual** (`vercel env rm` minta konfirmasi user) — tambahkan env baru saja bila perlu.
+
+### Versi Advanced — isi
+- **Tampilan**: sidebar merah penuh berikon (bisa diciutkan, tersimpan di browser; jadi drawer di HP), header dengan avatar & role, nama "OPTR GPS Asset Management System" (`src/components/app-shell.tsx`).
+- **Dashboard grafik** (`src/app/(app)/page.tsx`, data `src/lib/dashboard-queries.ts`, grafik `src/components/charts.tsx` pakai **recharts 3.11.2**):
+  - Filter global PSM → Region → Estate → Divisi (saling menyaring) + Periode, tersimpan di URL (`?psm=2&periode=90d`) (`src/components/dash-filters.tsx`).
+  - KPI: GPS Aktif %, Kasus Terbuka (bingkai merah), Penyelesaian %, Rata-rata lama perbaikan; perbandingan ▲▼ dengan bulan lalu.
+  - Grafik: kasus aktif per tahap, status unit (donut), tren 12 bulan, kerusakan per part, Product Defect vs User Factor, penyebab rusak permanen, top 10 estate, heatmap per region (kasus per 100 unit), laporan terbaru.
+  - **Drill-down**: semua kartu/batang/legenda bisa diklik → Daftar Kasus / Database GPS terfilter (`/kasus?bagian=Firmware&psm=2`, chip "Dari dashboard"). Filter baru di Daftar Kasus: `psm`, `divisi`, `bagian` (part), `kategori`.
+  - Setiap role melihat dashboard yang sama dengan cakupan wilayahnya.
+- **Login Asisten Divisi** (Q58): tabel `Division` (migrasi aditif `divisions`), 84 akun `asisten.[kode divisi]@demo.local` (mis. `asisten.bgde1@`), nama "Asisten Divisi BGDE1 – Estate BGDE (JAMBI 1)", jabatan "Asisten Divisi", password sama. Cakupan = GPS & kasus divisinya saja; hanya boleh melapor IMEI divisinya. Script aditif & idempoten: `npm run db:divisions` (`prisma/add-divisions.ts`). Akun Asisten per estate (`asisten.[estate]@`) tetap ada (estate-wide). Di versi Simple akun divisi tidak punya cakupan (tidak melihat data).
+- Belum dibuat: export dashboard PDF/gambar (digabung dengan pekerjaan PDF), "kasus tertahan lama" (menunggu senior, terkait SLA), notifikasi, PDF per kasus, export Excel.
 
 ## 0. Ringkasan 30 detik
 

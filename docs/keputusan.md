@@ -60,6 +60,14 @@ Sumber: `db_gps_ssh.csv` dari perusahaan (3.487 baris, 27 kolom, encoding Window
 
 Pemetaan tahap kasus impor (`caseStage` di `prisma/import-ssh.ts`): Historical / "Tidak dapat diperbaiki" / "Penggantian GPS" → Selesai; "Sudah diperbaiki" + posisi OPTR → QC OPTR, + posisi Vendor → Perbaikan Vendor, + posisi ROSIT → ROSIT Pasca-QC, sudah dikirim ke kebun tapi belum diterima → Penerimaan, selain itu Selesai; "Sedang dalam perbaikan" → Perbaikan Vendor; "Belum diterima vendor" → Perbaikan Vendor / Pemeriksaan OPTR / Verifikasi ROSIT sesuai posisi & tanggal.
 
+## Dua versi & versi Advanced (2 Des 2026, Q53–Q59)
+- Q53: versi lama **dibekukan** sebagai Simple (branch `simple`, link sendiri); versi baru **Advanced** di link utama `optr-gps-asset-management-system.vercel.app` (nama sistem dari senior).
+- Q54: kedua versi memakai **database yang sama** (perubahan DB di Advanced hanya menambah).
+- Q55: Advanced = seluruh tampilan bergaya referensi (sidebar merah berikon, header filter) + dashboard grafik; halaman lain fungsinya sama.
+- Q56: isi dashboard sesuai usulan (KPI, tahap, status unit, tren, part, kategori, penyebab, top estate). Tanpa menu Map (tidak ada koordinat).
+- Q58: login **per divisi** ("Asisten Divisi BGDE1 – Estate BGDE (JAMBI 1)"), password sama untuk semua.
+- Q59: perbaikan yang dikerjakan: sidebar bisa diciutkan + drawer HP, filter global tersimpan di link, drill-down dari grafik, perbandingan bulan lalu, heatmap per region. **Belum**: "kasus tertahan lama" (tanya senior, terkait SLA), export dashboard (digabung PDF).
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
 - Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.
