@@ -12,8 +12,8 @@
 | Link | https://optr-gps-asset-management-system.vercel.app (link lama `smart-optr-gps-tracker.vercel.app` dialihkan ke sini) | https://optr-gps-asset-management-system-simple.vercel.app (juga `-si.vercel.app`) |
 | Kode | branch `main` | branch `simple` (tag `v1-simple` = titik beku asli, + 1 perbaikan login) |
 | Project Vercel | `smart-optr-gps-tracker` | `optr-gps-asset-management-system-simple` |
-| Folder lokal | `smart-optr-gps-tracker/` | `../optr-simple/` (git worktree branch `simple`, sudah di-link ke project Simple) |
-| Deploy | `npx vercel deploy --prod --yes` di folder `smart-optr-gps-tracker` | `npx vercel deploy --prod --yes` di folder `optr-simple` |
+| Folder lokal | `gps-asset-management/` | `../optr-simple/` (git worktree branch `simple`, sudah di-link ke project Simple) |
+| Deploy | `npx vercel deploy --prod --yes` di folder `gps-asset-management` | `npx vercel deploy --prod --yes` di folder `optr-simple` |
 | Database | **sama** (Supabase yang sama, data sinkron) | **sama** |
 
 Aturan:
@@ -30,7 +30,7 @@ Aturan:
   - **Drill-down**: semua kartu/batang/legenda bisa diklik → Daftar Kasus / Database GPS terfilter (`/kasus?bagian=Firmware&psm=2`, chip "Dari dashboard"). Filter baru di Daftar Kasus: `psm`, `divisi`, `bagian` (part), `kategori`.
   - Setiap role melihat dashboard yang sama dengan cakupan wilayahnya.
 - **Login Asisten Divisi** (Q58): tabel `Division` (migrasi aditif `divisions`), 84 akun `asisten.[kode divisi]@demo.local` (mis. `asisten.bgde1@`), nama "Asisten Divisi BGDE1 – Estate BGDE (JAMBI 1)", jabatan "Asisten Divisi", password sama. Cakupan = GPS & kasus divisinya saja; hanya boleh melapor IMEI divisinya. Script aditif & idempoten: `npm run db:divisions` (`prisma/add-divisions.ts`). Akun Asisten per estate (`asisten.[estate]@`) tetap ada (estate-wide). Di versi Simple akun divisi tidak punya cakupan (tidak melihat data).
-- **Stok Backup per estate** (Q60–Q64, lihat `docs/keputusan.md`): stok milik estate dipegang ROSIT, daftar "GPS rusak – butuh backup" sejak Verifikasi ROSIT, tombol Kirim backup (`src/components/send-backup-button.tsx`), panel di halaman kasus (`src/components/case-backup-panel.tsx`), Tambah unit backup & Pindahkan (`stok-backup/backup-inventory.tsx`), service `addBackupUnit` / `moveBackup` / `sendBackup` di `device-service.ts`. Stok saat ini **0 unit** (belum ada data backup asli) — ROSIT/OPTR perlu menambahkannya.
+- **Stok Backup – flow senior** (Q65–Q72, lihat `docs/keputusan.md`; menggantikan Q60–Q61): backup di estate dipakai langsung & permanen (`Case.swapDeviceId`, `swapBackupTx`), GPS rusak berakhir di stok ROSIT (aksi workflow `TO_STOCK`, `toRositStockTx`), ROSIT isi ulang backup estate (`moveBackup`), OPTR terima stok vendor & kirim ke ROSIT (`receiveVendorStock`, `sendStockToRosit`). UI: `stok-backup/page.tsx`, `stok-backup/backup-inventory.tsx`, `components/backup-buttons.tsx`, `components/case-backup-panel.tsx`, pilihan di Berita Acara (`stage-form.tsx`). Lokasi unit backup: `backupEstateId` terisi = di estate; hanya `backupRegionId` = stok ROSIT; keduanya kosong = di OPTR. Stok saat ini **0 unit** — perlu diisi.
 - Belum dibuat: export dashboard PDF/gambar (digabung dengan pekerjaan PDF), "kasus tertahan lama" (menunggu senior, terkait SLA), notifikasi, PDF per kasus, export Excel.
 
 ## 0. Ringkasan 30 detik
@@ -60,13 +60,13 @@ Aturan:
 | Hal | Nilai |
 |---|---|
 | Folder kerja | `C:\Users\Feivel\OneDrive - Bina Nusantara\Documents\SMART OPTRA GPS TRACKER\` |
-| Proyek (git repo) | `...\SMART OPTRA GPS TRACKER\smart-optr-gps-tracker\` |
+| Proyek (git repo) | `...\SMART OPTRA GPS TRACKER\gps-asset-management\` |
 | Bahan sumber (di folder induk, **tidak** di-commit) | `Penjelasan Mockup GPS Tracker.pdf` (20 hal. mockup + penjelasan), `Foto flow untuk Warrranty.jpg`, `Flow deskripsi tracking gps.jpg` |
 | OS | Windows 11, shell PowerShell/cmd; Git Bash tersedia |
 | Node | **22.11.0** (penting: lihat catatan Tailwind §10) |
 | GitHub CLI | terinstal via winget, login sebagai `isitPEPL`. Di Git Bash perlu `export PATH="$PATH:/c/Program Files/GitHub CLI"` |
 | Docker | tidak ada |
-| Preview lokal (Claude desktop) | `...\SMART OPTRA GPS TRACKER\.claude\launch.json` → konfigurasi `web` = `npm --prefix smart-optr-gps-tracker run dev`, port 3000 |
+| Preview lokal (Claude desktop) | `...\SMART OPTRA GPS TRACKER\.claude\launch.json` → konfigurasi `web` = `npm --prefix gps-asset-management run dev`, port 3000 |
 | Folder ada di **OneDrive** | sinkronisasi `node_modules` bisa lambat; belum jadi masalah |
 
 ### Supabase (database + storage)
@@ -89,7 +89,7 @@ Variabel (lihat `.env.example`): `DATABASE_URL` (…:6543/postgres?pgbouncer=tru
 ## 3. Cara menjalankan
 
 ```cmd
-cd /d "C:\Users\Feivel\OneDrive - Bina Nusantara\Documents\SMART OPTRA GPS TRACKER\smart-optr-gps-tracker"
+cd /d "C:\Users\Feivel\OneDrive - Bina Nusantara\Documents\SMART OPTRA GPS TRACKER\gps-asset-management"
 npm install
 npm run dev            :: http://localhost:3000
 ```

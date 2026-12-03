@@ -7,6 +7,7 @@ import { CHECKLISTS } from "@/lib/checklists";
 import { STAGE_LABEL, STAGE_OWNER, actionsFor, type Stage } from "@/lib/workflow";
 import { stepPayload, type StepPayload } from "@/lib/stage-forms";
 import { createViewUrls } from "@/lib/storage";
+import { prisma } from "@/lib/db";
 import { PageHeader, Card, CardHeader, buttonClass } from "@/components/ui";
 import { StageForm } from "@/components/stage-form";
 import { StepSummary } from "@/components/step-summary";
@@ -38,6 +39,14 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
   const fileUrls = await createViewUrls(ctxStage?.attachments.map((a) => a.path) ?? []).catch(() => ({}));
   const showWarranty = ["PEMERIKSAAN_OPTR", "PERBAIKAN_VENDOR", "QC_OPTR"].includes(stage);
   const activeDevice = c.replacementDevice ?? c.device;
+  const backupUnits =
+    stage === "PENGECEKAN_AWAL" && !c.swapDeviceId
+      ? (await prisma.device.findMany({
+          where: { kind: "BACKUP", status: "BACKUP", backupEstateId: c.estateId, loans: { none: { returnedAt: null } } },
+          select: { id: true, imei: true, backupCode: true },
+          orderBy: { backupCode: "asc" },
+        })).map((u) => ({ id: u.id, imei: u.imei, code: u.backupCode ?? u.imei }))
+      : [];
 
   return (
     <>
@@ -60,10 +69,11 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
         caseNumber={c.number}
         stage={stage}
         items={CHECKLISTS[stage] ?? []}
-        actions={actionsFor(stage).map(({ action, transition }) => ({ action, label: transition.label, tone: transition.tone }))}
+        actions={actionsFor(stage, !!c.swapDeviceId).map(({ action, transition }) => ({ action, label: transition.label, tone: transition.tone }))}
         draft={draft}
         userName={user.name}
         replacementImei={c.replacementDevice?.imei ?? null}
+        backupUnits={backupUnits}
         device={{
           imei: c.device.imei,
           assetNo: c.device.assetNo,

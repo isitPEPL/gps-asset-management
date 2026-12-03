@@ -76,6 +76,16 @@ Pemetaan tahap kasus impor (`caseStage` di `prisma/import-ssh.ts`): Historical /
 - Q64 (sementara, menunggu senior): ROSIT bisa **memindahkan** unit backup ke estate lain di region yang sama; bila stok estate habis, popup kirim menawarkan unit dari estate lain (dipindah lalu dikirim).
 - Unit IMEI lama yang diputuskan OPTR "Masuk stok backup" menjadi stok **estate asalnya**.
 
+## Flow stok backup dari senior (revisi 3 Des 2026, Q65–Q72) — hanya versi Advanced
+Menggantikan model "backup estate dipegang ROSIT" (Q60–Q61). Tiga lapis stok, tanpa SLA (estimasi hari hanya panduan):
+1. **Backup di estate** (target ±10% unit aktif estate, indikator saja – Q69). Saat GPS rusak, Asisten **langsung mengganti** dengan backup estate: pilihan "Ganti langsung dengan backup estate" di Berita Acara, atau tombol di halaman kasus (Q65).
+2. Unit backup yang dipakai menjadi **GPS pemanen secara permanen** (Q66). Kolom aditif `Case.swapDeviceId` (migrasi `case_swap`). No. aset GPS lama pindah ke unit tsb bila unit belum punya no. aset.
+3. GPS rusak tetap mengikuti alur kasus; setelah lolos (Verifikasi ROSIT / ROSIT Pasca-QC) ROSIT memilih **"Masuk stok backup ROSIT"** — kasus selesai tanpa tahap Penerimaan, unit menjadi stok ROSIT region (Q67). Unit lama yang diputuskan OPTR "Masuk stok backup" juga masuk stok ROSIT region.
+4. **Stok ROSIT per region** (Q68): ROSIT "Isi ulang backup estate" (kirim unit stok region ke estate, ±3 hari). Pindah antar-estate / tarik kembali ke ROSIT tetap ada (Q64, sementara).
+5. **OPTR**: "Terima stok dari vendor" (daftar IMEI + surat jalan) → cek → "Kirim ke ROSIT" region (±2 + ±7 hari) (Q70).
+6. Tidak ada SLA/hitung mundur; notifikasi antar pihak di aplikasi saja, tanpa email (Q71). Versi Simple tidak diubah (Q72).
+Kode backup: `BCK-[ESTATE]-NNN` (backup estate) dan `BCK-[REGION]-NNN` (stok ROSIT, mis. `BCK-SUMSEL1-001`). Data pinjaman model lama (`BackupLoan`) tetap bisa "Catat kembali".
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
 - Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.

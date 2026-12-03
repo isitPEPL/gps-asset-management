@@ -23,6 +23,8 @@ export type StageFormProps = {
   userName: string;
   /** IMEI unit pengganti yang sudah tercatat (putaran QC sebelumnya) */
   replacementImei?: string | null;
+  /** Backup estate yang tersedia untuk langsung mengganti GPS rusak (Berita Acara, Q65) */
+  backupUnits?: { id: string; code: string; imei: string }[];
   aside?: React.ReactNode;
 };
 
@@ -243,6 +245,20 @@ export function StageForm(props: StageFormProps) {
               <div>
                 <Label required>Kronologi</Label>
                 <Textarea value={String(data.chronology ?? "")} onChange={(e) => set("chronology", e.target.value)} placeholder="Waktu kejadian, gejala, dan langkah yang sudah dilakukan." />
+              </div>
+              <div className="rounded-md border border-brand-100 bg-brand-50/60 p-4">
+                <Label>Ganti langsung dengan backup estate</Label>
+                {props.backupUnits?.length ? (
+                  <>
+                    <Select value={String(data.swapBackupId ?? "")} onChange={(e) => set("swapBackupId", e.target.value)}>
+                      <option value="">Tidak, belum diganti</option>
+                      {props.backupUnits.map((u) => <option key={u.id} value={u.id}>{u.code} · IMEI {u.imei}</option>)}
+                    </Select>
+                    <p className="mt-1 text-xs text-slate-600">Unit backup langsung dan seterusnya dipakai pemanen. GPS rusak dikirim ke ROSIT dan nanti masuk stok backup ROSIT; ROSIT mengisi ulang backup estate.</p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-600">Backup estate {device.estate} sedang kosong. Bisa diganti nanti dari halaman kasus setelah ROSIT mengisi ulang.</p>
+                )}
               </div>
               <div>
                 <Label required>Foto</Label>

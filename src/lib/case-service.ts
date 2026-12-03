@@ -4,7 +4,8 @@ import { prisma } from "./db";
 import type { CurrentUser } from "./session";
 import { caseScope } from "./session";
 import { ROLE_LABEL } from "./roles";
-import { STAGE_LABEL, TRANSITIONS, WorkflowError, nextStage, type Action, type Stage } from "./workflow";
+import { STAGE_LABEL, TRANSITIONS, WorkflowError, actionAllowed, nextStage, type Action, type Stage } from "./workflow";
+import { swapBackupTx, toRositStockTx } from "./device-service";
 import { validateStep, type StepPayload } from "./stage-forms";
 import { WARRANTY_LABEL } from "./checklists";
 
@@ -67,6 +68,7 @@ export async function getCaseForUser(user: CurrentUser, caseId: string) {
     include: {
       device: { include: { vendor: true, ownerEstate: true } },
       replacementDevice: true,
+      swapDevice: true,
       estate: true,
       region: true,
       reporter: true,
@@ -108,6 +110,9 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
   const c = await loadOwnedCase(user, caseId);
   const stage = c.stage as Stage;
   const to = nextStage(stage, action, user.role);
+  if (!actionAllowed(action, !!c.swapDeviceId)) {
+    throw new WorkflowError(c.swapDeviceId ? "Pemanen sudah memakai backup estate, unit ini masuk stok backup ROSIT." : "Aksi ini hanya untuk kasus yang sudah diganti backup estate.");
+  }
 
   const errors = validateStep(stage, action, payload, { existingPhotos: 0, hasReplacement: !!c.replacementDeviceId });
   if (errors.length) throw new WorkflowError(errors.join(" "));
@@ -158,6 +163,12 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
         description = `Berita Acara dikirim ke ROSIT. Kerusakan: ${payload.data.damageType}.`;
         await tx.device.update({ where: { id: c.deviceId }, data: { status: "REPAIR" } });
         await deviceEvent(c.deviceId, `Laporan ${c.number} dibuat · Aktif → Repair.`);
+        // Q65: Asisten langsung mengganti dengan backup estate (opsional).
+        if (typeof payload.data.swapBackupId === "string" && payload.data.swapBackupId && !c.swapDeviceId) {
+          await tx.case.update({ where: { id: c.id }, data: { pemanen: String(payload.data.pemanen) } });
+          const r = await swapBackupTx(tx, user, c.id, payload.data.swapBackupId);
+          description += ` Pemanen langsung memakai backup estate ${r.code}.`;
+        }
         break;
       case "SEND_TO_VENDOR":
         await deviceEvent(c.deviceId, `OPTR: pemeriksaan ulang, dikirim ke vendor.`);
@@ -234,6 +245,14 @@ export async function submitStep(user: CurrentUser, caseId: string, action: Acti
           }
         }
         break;
+      case "TO_STOCK": {
+        // Q67: pemanen sudah memakai backup estate → unit hasil perbaikan masuk stok backup ROSIT.
+        const activeId = c.replacementDeviceId ?? c.deviceId;
+        caseUpdate.closedAt = now;
+        const code = await toRositStockTx(tx, activeId, c.regionId, c.id, c.number);
+        description = `Unit ${c.replacementDevice?.imei ?? c.device.imei} masuk stok backup ROSIT sebagai ${code}. Kasus selesai.`;
+        break;
+      }
       case "QC_PASS":
         await deviceEvent(c.replacementDeviceId ?? c.deviceId, `QC OPTR lolos.`);
         break;

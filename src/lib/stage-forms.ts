@@ -80,7 +80,7 @@ export function validateStep(stage: Stage, action: Action, p: StepPayload, ctx: 
       if (!req(p.notes)) errors.push("Catatan QC wajib diisi.");
       break;
     case "ROSIT_PASCA_QC":
-      if (action === "POSTQC_PASS") requireChecklist();
+      if (action === "POSTQC_PASS" || action === "TO_STOCK") requireChecklist();
       if (!req(p.notes)) errors.push("Catatan pemeriksaan wajib diisi.");
       if (photos < 1) errors.push("Lampirkan minimal 1 foto / bukti pemeriksaan.");
       break;

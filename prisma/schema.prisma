@@ -169,7 +169,7 @@ model Device {
   backupCode     String?      @unique
   backupRegionId String?
   backupRegion   Region?      @relation("BackupRegion", fields: [backupRegionId], references: [id])
-  /// Estate pemilik stok backup (dipegang ROSIT, dikirim ke estate ini saat GPS rusak)
+  /// Lokasi stok backup: backupEstateId terisi = backup di estate; hanya backupRegionId = stok ROSIT region; keduanya kosong = di OPTR (dari vendor)
   backupEstateId String?
   backupEstate   Estate?      @relation("BackupEstate", fields: [backupEstateId], references: [id])
 
@@ -200,6 +200,8 @@ model Device {
 
   cases          Case[]       @relation("CaseDevice")
   replacementFor Case[]       @relation("CaseReplacement")
+  /// Kasus di mana unit ini dipakai sebagai backup estate pengganti GPS rusak (flow stok senior)
+  swapFor        Case[]       @relation("CaseSwap")
   events         DeviceEvent[]
   loans          BackupLoan[]
 }
@@ -272,6 +274,9 @@ model Case {
   device              Device          @relation("CaseDevice", fields: [deviceId], references: [id])
   replacementDeviceId String?
   replacementDevice   Device?         @relation("CaseReplacement", fields: [replacementDeviceId], references: [id])
+  /// Unit backup estate yang langsung dipakai pemanen (permanen, Q65/Q66)
+  swapDeviceId        String?
+  swapDevice          Device?         @relation("CaseSwap", fields: [swapDeviceId], references: [id])
   estateId            String
   estate              Estate          @relation(fields: [estateId], references: [id])
   regionId            String

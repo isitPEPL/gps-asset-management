@@ -1,14 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, Boxes, PackageCheck, Truck } from "lucide-react";
+import { AlertTriangle, Boxes, Factory, Warehouse } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { backupOverview } from "@/lib/device-queries";
 import { STAGE_LABEL, type Stage } from "@/lib/workflow";
 import { fmtDate } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Select, buttonClass, cn } from "@/components/ui";
 import { CaseDetailButton } from "@/components/case-detail-popup";
-import { SendBackupButton } from "@/components/send-backup-button";
-import { AddBackupButton, BackupInventory, type InventoryUnit } from "./backup-inventory";
+import { RefillBackupButton } from "@/components/backup-buttons";
+import { AddBackupButton, BackupInventory, OptrStockPanel, ReceiveVendorButton, type InventoryUnit } from "./backup-inventory";
+
+/** Alur stok dari senior. Estimasi hari hanya panduan, bukan SLA (Q71). */
+const FLOW = [
+  { who: "Estate", text: "GPS rusak langsung diganti backup estate (±10% dari unit aktif)." },
+  { who: "Estate → ROSIT", text: "Unit rusak dikirim ke ROSIT." },
+  { who: "ROSIT → Estate", text: "ROSIT mengisi ulang backup estate dari stok region (±3 hari)." },
+  { who: "ROSIT → OPTR → Vendor", text: "Notifikasi kebutuhan stok pengganti." },
+  { who: "Vendor → OPTR", text: "Vendor mengirim stok ke OPTR (±2 hari)." },
+  { who: "OPTR → ROSIT", text: "OPTR mengecek lalu mengirim ke stok ROSIT (±7 hari; total ±9 hari)." },
+];
 
 export default async function StokBackupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
@@ -18,6 +28,7 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
   const f = { region: one("region") || undefined, estate: one("estate") || undefined };
   const data = await backupOverview(user, f);
   const canAct = user.role === "ROSIT" || user.role === "OPTR";
+  const isOptr = user.role === "OPTR";
 
   const units: InventoryUnit[] = data.units.map((u) => ({
     id: u.id,
@@ -31,32 +42,50 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
   }));
   const estatesByRegion = Object.fromEntries(data.regions.map((r) => [r.id, r.estates.map((e) => ({ id: e.id, code: e.code }))]));
   const allEstates = data.regions.flatMap((r) => r.estates.map((e) => ({ code: e.code, region: r.code })));
-  const stockByEstate = new Map(data.perEstate.map((e) => [e.id, e.available]));
+  const estateInfo = new Map(data.perEstate.map((e) => [e.id, e]));
 
   return (
     <>
       <PageHeader
         title="Stok Backup GPS"
-        subtitle="Setiap estate punya stok GPS cadangan yang dipegang ROSIT. Saat ada GPS rusak, ROSIT langsung mengirim backup milik estate tersebut."
-        right={canAct ? <AddBackupButton estates={allEstates} /> : undefined}
+        subtitle="Backup ada di tiap estate untuk langsung mengganti GPS rusak. ROSIT memegang stok region untuk mengisi ulang backup estate; OPTR menyalurkan stok pengganti dari vendor."
+        right={
+          canAct ? (
+            <div className="flex flex-wrap gap-2">
+              <AddBackupButton regions={data.regions.map((r) => ({ code: r.code, estates: r.estates.map((e) => e.code) }))} />
+              {isOptr && <ReceiveVendorButton />}
+            </div>
+          ) : undefined
+        }
       />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={<Boxes className="h-4 w-4" />} label="Total unit backup" value={data.stats.total} hint={`${data.perEstate.filter((e) => e.total > 0).length} estate punya stok`} />
-        <Stat icon={<PackageCheck className="h-4 w-4" />} label="Tersedia" value={data.stats.available} hint="Siap dikirim ROSIT" tone="green" />
-        <Stat icon={<Truck className="h-4 w-4" />} label="Sedang dipinjam" value={data.stats.loaned} hint="Dipakai estate, kembali saat kasus ditutup" tone="amber" />
-        <Stat icon={<AlertTriangle className="h-4 w-4" />} label="GPS rusak menunggu backup" value={data.stats.needs} hint={`${data.stats.emptyWithNeeds} estate stoknya kosong`} tone="brand" highlight={data.stats.needs > 0} />
+      <div className={cn("mb-5 grid gap-4 sm:grid-cols-2", isOptr ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
+        <Stat icon={<Boxes className="h-4 w-4" />} label="Backup di estate" value={data.stats.atEstate} hint={`${data.stats.belowTarget} estate di bawah target 10%`} tone="green" />
+        <Stat icon={<Warehouse className="h-4 w-4" />} label="Stok ROSIT (region)" value={data.stats.atRosit} hint="Untuk mengisi ulang backup estate" tone="amber" />
+        {isOptr && <Stat icon={<Factory className="h-4 w-4" />} label="Stok dari vendor di OPTR" value={data.stats.atOptr} hint="Menunggu dicek & dikirim ke ROSIT" />}
+        <Stat icon={<AlertTriangle className="h-4 w-4" />} label="GPS rusak belum diganti" value={data.stats.needs} hint="Pemanen belum memakai backup" tone="brand" highlight={data.stats.needs > 0} />
       </div>
 
-      {/* GPS rusak yang belum mendapat backup */}
+      <details className="mb-5 rounded-lg border border-slate-200 bg-white text-sm">
+        <summary className="cursor-pointer px-4 py-3 font-medium text-slate-800">Alur stok backup (panduan, bukan SLA)</summary>
+        <ol className="grid gap-2 border-t border-slate-100 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FLOW.map((s, i) => (
+            <li key={i} className="rounded-md bg-slate-50 px-3 py-2">
+              <span className="text-xs font-semibold text-brand-700">{i + 1}. {s.who}</span>
+              <span className="block text-xs text-slate-600">{s.text}</span>
+            </li>
+          ))}
+        </ol>
+      </details>
+
       <Card className="mb-5">
         <CardHeader
-          title="GPS rusak – butuh backup"
-          subtitle="Muncul sejak laporan diterima ROSIT, sampai estate menerima backup"
+          title="GPS rusak – belum diganti backup"
+          subtitle="Asisten mengganti dengan backup estate; bila backup estate habis, ROSIT mengisi ulang"
           right={<Badge tone={data.needs.length ? "warn" : "ok"}>{data.needs.length} kasus</Badge>}
         />
         {data.needs.length === 0 ? (
-          <EmptyState>Semua GPS rusak sudah mendapat backup.</EmptyState>
+          <EmptyState>Semua GPS rusak sudah diganti backup.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
@@ -66,13 +95,13 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
                   <th className="px-4 py-2.5">Estate</th>
                   <th className="px-4 py-2.5">Tahap</th>
                   <th className="px-4 py-2.5">Dilaporkan</th>
-                  <th className="px-4 py-2.5">Stok estate</th>
-                  {canAct && <th className="px-4 py-2.5 text-right">Tindakan</th>}
+                  <th className="px-4 py-2.5">Backup estate</th>
+                  <th className="px-4 py-2.5 text-right">Tindakan</th>
                 </tr>
               </thead>
               <tbody>
                 {data.needs.map((c) => {
-                  const avail = stockByEstate.get(c.estateId) ?? 0;
+                  const backup = estateInfo.get(c.estateId)?.backup ?? 0;
                   return (
                     <tr key={c.id} className="border-b border-slate-100 last:border-0">
                       <td className="px-4 py-2.5">
@@ -83,13 +112,17 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
                       <td className="px-4 py-2.5"><Badge tone="blue">{STAGE_LABEL[c.stage as Stage]}</Badge></td>
                       <td className="px-4 py-2.5 text-slate-600">{fmtDate(c.reportedAt)}</td>
                       <td className="px-4 py-2.5">
-                        <span className={cn("text-xs font-medium", avail ? "text-green-700" : "text-brand-700")}>{avail ? `${avail} tersedia` : "Kosong"}</span>
+                        <span className={cn("text-xs font-medium", backup ? "text-green-700" : "text-brand-700")}>{backup ? `${backup} tersedia` : "Kosong"}</span>
                       </td>
-                      {canAct && (
-                        <td className="px-4 py-2.5 text-right">
-                          <SendBackupButton caseId={c.id} caseNumber={c.number} estateId={c.estateId} estateCode={c.estate.code} />
-                        </td>
-                      )}
+                      <td className="px-4 py-2.5 text-right">
+                        {canAct && !backup ? (
+                          <RefillBackupButton estateId={c.estateId} estateCode={c.estate.code} />
+                        ) : user.role === "ASISTEN_KEBUN" && backup ? (
+                          <Link href={`/kasus/${c.id}`} className={buttonClass("primary", "px-3 py-1.5 text-xs")}>Ganti backup</Link>
+                        ) : (
+                          <span className="text-xs text-slate-500">{backup ? "Menunggu Asisten mengganti" : "Menunggu ROSIT isi ulang"}</span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -99,29 +132,54 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
         )}
       </Card>
 
-      {/* Ringkasan stok per estate */}
+      {isOptr && (
+        <Card className="mb-5">
+          <CardHeader title="Stok dari vendor di OPTR" subtitle="Cek unit, lalu kirim ke stok ROSIT region" right={<Badge tone="blue">{data.optrUnits.length} unit</Badge>} />
+          <OptrStockPanel
+            units={data.optrUnits.map((u) => ({ id: u.id, imei: u.imei, received: fmtDate(u.createdAt) }))}
+            regions={data.regions.map((r) => ({ id: r.id, code: r.code }))}
+          />
+        </Card>
+      )}
+
+      {user.role !== "ASISTEN_KEBUN" && (
+        <Card className="mb-5">
+          <CardHeader title="Stok ROSIT per region" subtitle="Target 10% dari unit aktif region (indikator saja)" />
+          <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.perRegion.map((r) => (
+              <div key={r.id} className={cn("rounded-md border px-3 py-2 text-sm", r.stock < r.target ? "border-brand-200 bg-brand-50/40" : "border-slate-200")}>
+                <span className="flex items-center justify-between">
+                  <b className="text-slate-900">{r.code}</b>
+                  <span className={cn("text-xs font-medium", r.stock < r.target ? "text-brand-700" : "text-green-700")}>{r.stock} / {r.target}</span>
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">{r.active.toLocaleString("id-ID")} unit aktif</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <Card className="mb-5">
-        <CardHeader title="Stok per estate" subtitle="Klik estate untuk melihat unitnya" />
+        <CardHeader title="Backup per estate" subtitle="Tersedia / target 10% dari unit aktif estate · merah = di bawah target" />
         <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          {data.perEstate.map((e) => (
-            <Link
-              key={e.id}
-              href={`/stok-backup?estate=${e.code}`}
-              className={cn(
-                "rounded-md border px-3 py-2 text-sm hover:bg-slate-50",
-                f.estate === e.code ? "border-brand-600 bg-brand-50" : e.needs > 0 && e.available === 0 ? "border-brand-200" : "border-slate-200",
-              )}
-            >
-              <span className="flex items-center justify-between">
-                <b className="text-slate-900">{e.code}</b>
-                <span className="text-[11px] text-slate-500">{e.region}</span>
-              </span>
-              <span className="mt-1 block text-xs text-slate-600">
-                <span className="text-green-700">{e.available} siap</span> · {e.loaned} dipinjam
-                {e.needs > 0 && <span className="text-brand-700"> · {e.needs} butuh</span>}
-              </span>
-            </Link>
-          ))}
+          {data.perEstate.map((e) => {
+            const low = e.backup < e.target;
+            return (
+              <div
+                key={e.id}
+                className={cn("rounded-md border px-3 py-2 text-sm", f.estate === e.code ? "border-brand-600 bg-brand-50" : low ? "border-brand-200 bg-brand-50/40" : "border-slate-200")}
+              >
+                <Link href={`/stok-backup?estate=${e.code}`} className="flex items-center justify-between hover:underline">
+                  <b className="text-slate-900">{e.code}</b>
+                  <span className={cn("text-xs font-medium", low ? "text-brand-700" : "text-green-700")}>{e.backup} / {e.target}</span>
+                </Link>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {e.region} · {e.active} unit aktif{e.needs > 0 && <span className="text-brand-700"> · {e.needs} belum diganti</span>}
+                </span>
+                {canAct && low && <RefillBackupButton estateId={e.id} estateCode={e.code} label="Isi ulang" variant="secondary" className="mt-2 px-2 py-1 text-xs" />}
+              </div>
+            );
+          })}
         </div>
       </Card>
 
@@ -147,7 +205,7 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
       <Card>
         <CardHeader
           title="Inventaris unit backup"
-          subtitle={canAct ? "Kirim backup ke estate pemiliknya, catat kembali, atau pindahkan antar-estate di region yang sama." : "Stok backup estate Anda (dipegang ROSIT)."}
+          subtitle={canAct ? "Kirim stok ROSIT ke estate, atau pindahkan backup antar-estate di region yang sama." : "Backup GPS yang ada di estate Anda."}
         />
         <BackupInventory units={units} estatesByRegion={estatesByRegion} canAct={canAct} />
       </Card>

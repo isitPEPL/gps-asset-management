@@ -176,6 +176,7 @@ CREATE TABLE "Case" (
     "stage" "CaseStage" NOT NULL DEFAULT 'PENGECEKAN_AWAL',
     "deviceId" TEXT NOT NULL,
     "replacementDeviceId" TEXT,
+    "swapDeviceId" TEXT,
     "estateId" TEXT NOT NULL,
     "regionId" TEXT NOT NULL,
     "reporterId" TEXT NOT NULL,
@@ -372,6 +373,9 @@ ALTER TABLE "Case" ADD CONSTRAINT "Case_deviceId_fkey" FOREIGN KEY ("deviceId") 
 
 -- AddForeignKey
 ALTER TABLE "Case" ADD CONSTRAINT "Case_replacementDeviceId_fkey" FOREIGN KEY ("replacementDeviceId") REFERENCES "Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Case" ADD CONSTRAINT "Case_swapDeviceId_fkey" FOREIGN KEY ("swapDeviceId") REFERENCES "Device"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Case" ADD CONSTRAINT "Case_estateId_fkey" FOREIGN KEY ("estateId") REFERENCES "Estate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

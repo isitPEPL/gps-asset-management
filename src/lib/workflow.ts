@@ -79,7 +79,9 @@ export type Action =
   | "QC_PASS"
   | "POSTQC_PASS"
   | "POSTQC_FAIL"
-  | "CLOSE";
+  | "CLOSE"
+  /** Pemanen sudah memakai backup estate (swap): unit hasil perbaikan masuk stok backup ROSIT (Q67). */
+  | "TO_STOCK";
 
 type Transition = { to: Stage; label: string; tone: "primary" | "secondary" | "danger" };
 
@@ -90,6 +92,7 @@ export const TRANSITIONS: Partial<Record<Stage, Partial<Record<Action, Transitio
   },
   VERIFIKASI_ROSIT: {
     SEND_TO_KEBUN: { to: "PENERIMAAN", label: "Kirim ke kebun", tone: "secondary" },
+    TO_STOCK: { to: "SELESAI", label: "Selesai → Masuk stok backup ROSIT", tone: "secondary" },
     SEND_TO_OPTR: { to: "PEMERIKSAAN_OPTR", label: "Kirim ke OPTR", tone: "primary" },
   },
   PEMERIKSAAN_OPTR: {
@@ -105,6 +108,7 @@ export const TRANSITIONS: Partial<Record<Stage, Partial<Record<Action, Transitio
   },
   ROSIT_PASCA_QC: {
     POSTQC_PASS: { to: "PENERIMAAN", label: "Lolos → Kirim ke Asisten Kebun", tone: "primary" },
+    TO_STOCK: { to: "SELESAI", label: "Lolos → Masuk stok backup ROSIT", tone: "primary" },
     POSTQC_FAIL: { to: "QC_OPTR", label: "Tidak Lolos → Kembalikan ke OPTR", tone: "danger" },
   },
   PENERIMAAN: {
@@ -116,9 +120,19 @@ export function isFinal(stage: Stage): boolean {
   return STAGE_OWNER[stage] === null;
 }
 
-export function actionsFor(stage: Stage): { action: Action; transition: Transition }[] {
+/** Aksi yang hanya/tidak berlaku bila pemanen sudah memakai backup estate (swap). */
+const SWAP_ONLY: Action[] = ["TO_STOCK"];
+const NO_SWAP_ONLY: Action[] = ["SEND_TO_KEBUN", "POSTQC_PASS"];
+
+export function actionAllowed(action: Action, swapped: boolean): boolean {
+  return swapped ? !NO_SWAP_ONLY.includes(action) : !SWAP_ONLY.includes(action);
+}
+
+export function actionsFor(stage: Stage, swapped = false): { action: Action; transition: Transition }[] {
   const t = TRANSITIONS[stage] ?? {};
-  return (Object.entries(t) as [Action, Transition][]).map(([action, transition]) => ({ action, transition }));
+  return (Object.entries(t) as [Action, Transition][])
+    .filter(([action]) => actionAllowed(action, swapped))
+    .map(([action, transition]) => ({ action, transition }));
 }
 
 export class WorkflowError extends Error {}
