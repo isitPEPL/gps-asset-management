@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **2 Des 2026** (dua versi: Advanced & Simple, login Asisten Divisi, dashboard grafik).
+> Terakhir diperbarui: **3 Des 2026** (stok backup mengikuti flow senior Q65–Q72; folder & repo berganti nama menjadi `gps-asset-management`).
 
 ---
 
@@ -38,8 +38,8 @@ Aturan:
 - Web app untuk alur **pemeliharaan GPS pekerja kebun** (PT SMART Tbk): Asisten Kebun melapor GPS rusak → ROSIT/REGMIS verifikasi → OPTR periksa → Vendor CAVEO perbaiki & kirim unit pengganti → QC OPTR → ROSIT → Asisten terima & tutup.
 - Dibangun dari mockup Figma (PDF) milik user. Tujuan: **prototipe untuk memberi gambaran ke senior**; bila terlalu besar akan diserahkan ke tim IT perusahaan.
 - Stack: **Next.js 15 + TypeScript + Prisma + PostgreSQL (Supabase) + Better Auth + Tailwind**, rencana hosting **Vercel**.
-- Repo: **https://github.com/isitPEPL/smart-optr-gps-tracker** (private, branch `main`).
-- **Online:** https://smart-optr-gps-tracker.vercel.app (deploy manual via `npx vercel deploy --prod --yes`, lihat §8.1).
+- Repo: **https://github.com/isitPEPL/gps-asset-management** (private, branch `main`; dulu bernama `smart-optr-gps-tracker`, link lama dialihkan GitHub).
+- **Online:** https://optr-gps-asset-management-system.vercel.app (deploy manual via `npx vercel deploy --prod --yes`, lihat §8.1).
 - Langkah berikutnya: **Fase 3** (lihat §8.2).
 
 ---
@@ -145,7 +145,7 @@ PERBAIKAN_VENDOR → QC_OPTR ─Tidak lolos→ PERBAIKAN_VENDOR
   - `BEREDAR`: unit dari **stok region yang sama** (IMEI diketik manual, divalidasi: harus BACKUP di region kasus dan tidak dipinjam ROSIT); garansi melekat ke unit; biaya → estate **pengguna terakhir**.
   - `BARU`: unit baru (IMEI belum terdaftar), garansi baru 1 tahun; biaya → estate kasus.
 - `BEREDAR`/`BARU`: unit ikut QC→ROSIT→Asisten, No. aset dan kepemilikan pindah ke unit itu; IMEI lama → `DIGANTI_MENUNGGU`, lalu OPTR memilih **Masuk stok** (kode BCK baru) / **Afkir** / **Hilang**.
-- **Backup ROSIT** (`BCK-ROS-xxx`, halaman Stok Backup) tetap: pinjaman sementara di awal, otomatis kembali saat kasus ditutup. Vendor tidak memakai halaman Stok Backup.
+- **Stok backup** (halaman Stok Backup) mengikuti flow senior (Q65–Q72): backup estate dipakai langsung & permanen; GPS rusak yang sudah diganti berakhir di stok ROSIT (aksi `TO_STOCK`), bukan kembali ke estate. Model pinjaman lama (`BackupLoan`) hanya untuk data lama ("Catat kembali"). Vendor tidak memakai halaman Stok Backup.
 - GPS hanya berpindah dalam region yang sama. Garansi melekat ke IMEI.
 
 **Lain-lain (default, menunggu senior)**: nomor kasus `GPS-{tahun}-{urut 3 digit}`; master data via seed + OPTR punya Kelola User & Import CSV.
@@ -168,7 +168,7 @@ src/lib/
   case-service.ts           startCase, saveDraft, submitStep (semua efek samping dalam 1 transaksi:
                             status device, penggantian IMEI, auto-return backup saat CLOSE, log, lampiran).
   case-queries.ts           listCases, caseStats (1 groupBy), filterOptions, OWNED_STAGES.
-  device-service.ts         createDevice, importDevices (CSV), decideReplacedDevice, sendBackup, returnBackup.
+  device-service.ts         createDevice, importDevices (CSV), decideReplacedDevice, addBackupUnit, moveBackup, swapBackup(Tx), toRositStockTx, receiveVendorStock, sendStockToRosit, returnBackup (data lama).
   device-queries.ts         listDevices, getDeviceDetail, backupOverview (kasus butuh backup).
   user-service.ts           listUsers, createUser (validasi 1 estate/1 asisten, 1 region/1 ROSIT), resetPassword.
   session.ts                getCurrentUser, requireUser, caseScope/deviceScope (cakupan data per role).
@@ -265,7 +265,7 @@ Pola penting:
 ## 8. Yang AKAN dibuat (belum dikerjakan)
 
 ### 8.1 Deploy ke Vercel — ✅ SELESAI (10 Nov 2026)
-- **URL produksi: https://smart-optr-gps-tracker.vercel.app** (Vercel akun `isitpepl`, team/scope `pepl4`, paket Hobby, region fungsi `bom1`).
+- **URL produksi: https://optr-gps-asset-management-system.vercel.app** (link lama smart-optr-gps-tracker.vercel.app dialihkan; Vercel akun `isitpepl`, team/scope `pepl4`, paket Hobby, region fungsi `bom1`).
 - Diuji di produksi: login, dashboard 4 role, ganti role demo (~1 dtk), buat laporan + upload foto + kirim ke ROSIT (halaman ~1,3 dtk), endpoint cron (401 tanpa kunci, OK dengan kunci).
 - Env production (11): `DATABASE_URL` (connection_limit=1), `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://smart-optr-gps-tracker.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET`, `NEXT_PUBLIC_DEMO_MODE=true`, `DEMO_PASSWORD`, `SEED_PASSWORD`, `CRON_SECRET`. Diunggah dari `.env` lewat CLI (nilai tidak pernah ditulis di chat).
 - **Cron anti-pause** aktif: `vercel.json` → `/api/cron/keepalive` setiap hari 03:00 UTC (10:00 WIB), dilindungi `CRON_SECRET`.
@@ -273,7 +273,7 @@ Pola penting:
   ```cmd
   npx vercel deploy --prod --yes
   ```
-  Opsional (dilakukan user): Vercel dashboard → project → Settings → Git → Connect Git Repository → izinkan Vercel GitHub App mengakses `isitPEPL/smart-optr-gps-tracker`; setelah itu setiap push ke `main` otomatis deploy.
+  Opsional (dilakukan user): Vercel dashboard → project → Settings → Git → Connect Git Repository → izinkan Vercel GitHub App mengakses `isitPEPL/gps-asset-management`; setelah itu setiap push ke `main` otomatis deploy.
 - Ubah env: `npx vercel env add NAMA production` (lalu deploy ulang). Lihat daftar: `npx vercel env ls production`.
 - Migrasi DB baru: jalankan `npm run db:deploy` dari laptop (DB produksi = DB Supabase yang sama dengan lokal).
 - ⚠️ Lokal dan produksi **memakai database yang sama** → `npm run db:seed` di laptop juga mereset data di situs online.
