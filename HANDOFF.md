@@ -1,7 +1,7 @@
 # HANDOFF — OPTR · GPS Worker Tracker Maintenance
 
 > Dokumen serah-terima lengkap. Dibaca **pertama kali** oleh siapa pun (manusia atau AI) yang melanjutkan proyek ini.
-> Terakhir diperbarui: **3 Des 2026** (stok backup mengikuti flow senior Q65–Q72; folder & repo berganti nama menjadi `gps-asset-management`).
+> Terakhir diperbarui: **3 Des 2026** (stok backup mengikuti flow senior Q65–Q72; folder & repo berganti nama menjadi `gps-asset-management`; bagian lama §5–§8 dirapikan agar sesuai kondisi terbaru).
 
 ---
 
@@ -182,7 +182,9 @@ src/app/
   (app)/page.tsx            Dashboard per role (Asisten / ROSIT / OPTR / Vendor).
   (app)/kasus/              Daftar kasus, baru (IMEI), [id] detail, [id]/tahap form tahap aktif, actions.ts.
   (app)/database-gps/       Database GPS + riwayat + tambah/import (OPTR) + keputusan IMEI lama.
-  (app)/stok-backup/        Stok Backup ROSIT: kirim backup, catat kembali, kasus butuh backup.
+  (app)/stok-backup/        Stok Backup (flow senior Q65–Q72): page.tsx + backup-inventory.tsx — stok per estate & stok ROSIT
+                            per region, isi ulang backup estate, terima stok vendor & kirim ke ROSIT (OPTR), "Catat kembali"
+                            hanya untuk pinjaman lama (BackupLoan).
   (app)/pengguna/           Kelola User (OPTR).
   api/auth/[...all]/        Endpoint Better Auth.
   not-found.tsx             404 Bahasa Indonesia.
@@ -217,7 +219,7 @@ Pola penting:
 - Upload foto ke Supabase Storage (privat).
 
 ### Fase 2 (selesai, diuji)
-- **Stok Backup** (mockup hal. 17–18): kartu stok, kolom Region, "Kasus yang butuh backup", popup Kirim GPS + toast sukses, Catat kembali, auto-return saat kasus ditutup.
+- **Stok Backup** (mockup hal. 17–18): kartu stok, kolom Region, "Kasus yang butuh backup", popup Kirim GPS + toast sukses, Catat kembali, auto-return saat kasus ditutup. *(Model pinjaman ini sudah diganti di Advanced: Q60–Q61 pada 2 Des, lalu flow senior Q65–Q72 pada 3 Des — lihat bagian "Versi Advanced". Versi Simple masih memakai model pinjaman ini.)*
 - **Database GPS** (hal. 13): cari/filter, jumlah per status, sisa garansi, penanda "(beredar)", panel riwayat perangkat di bawah IMEI terpilih, tautan IMEI pengganti/digantikan.
 - **Keputusan IMEI lama** (OPTR): stok / afkir / hilang.
 - **Hasil perbaikan vendor 3 pilihan** (GPS Kembali / GPS Beredar dari stok region / unit baru) dengan validasi IMEI dan pembebanan biaya per hasil (revisi 10 Nov, migrasi `case_outcome`).
@@ -256,8 +258,9 @@ Pola penting:
 
 ## 7. Status git
 
-- Branch `main`, semua sudah di-push. Commit terakhir: `59ed65a` (+ commit handoff ini).
-- Riwayat: init → Fase 1 → perbaikan Tailwind/performa → GPS Beredar → Fase 2 → dokumentasi DB → tambal keamanan → handoff.
+- Branch `main` (Advanced), semua sudah di-push ke `isitPEPL/gps-asset-management`. Commit fitur terakhir: `746d300` (stok backup flow senior); commit setelahnya hanya dokumentasi. Cek terbaru dengan `git log --oneline -5`.
+- Branch `simple` (Simple, dibekukan) di worktree `../optr-simple`; tag `v1-simple` = titik beku asli.
+- Riwayat `main`: init → Fase 1 → perbaikan Tailwind/performa → Fase 2 → dokumentasi DB → tambal keamanan → handoff → GPS Kembali/Beredar → deploy Vercel + cron → data asli GPS SSH → popup Detail Laporan/Riwayat + warna merek → trustedOrigins domain baru → Divisi/Asisten Divisi → Advanced (sidebar, dashboard grafik) → stok backup per estate (Q60–Q64) → stok backup flow senior (Q65–Q72).
 - `.env` di-ignore; `.env.example` di-commit.
 
 ---
@@ -267,7 +270,7 @@ Pola penting:
 ### 8.1 Deploy ke Vercel — ✅ SELESAI (10 Nov 2026)
 - **URL produksi: https://optr-gps-asset-management-system.vercel.app** (link lama smart-optr-gps-tracker.vercel.app dialihkan; Vercel akun `isitpepl`, team/scope `pepl4`, paket Hobby, region fungsi `bom1`).
 - Diuji di produksi: login, dashboard 4 role, ganti role demo (~1 dtk), buat laporan + upload foto + kirim ke ROSIT (halaman ~1,3 dtk), endpoint cron (401 tanpa kunci, OK dengan kunci).
-- Env production (11): `DATABASE_URL` (connection_limit=1), `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://smart-optr-gps-tracker.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET`, `NEXT_PUBLIC_DEMO_MODE=true`, `DEMO_PASSWORD`, `SEED_PASSWORD`, `CRON_SECRET`. Diunggah dari `.env` lewat CLI (nilai tidak pernah ditulis di chat).
+- Env production (11): `DATABASE_URL` (connection_limit=1), `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (diisi `https://smart-optr-gps-tracker.vercel.app` saat deploy 10 Nov; **belum diverifikasi** apakah sudah diganti ke domain baru — login di domain baru tetap jalan karena `trustedOrigins` juga memakai `VERCEL_PROJECT_PRODUCTION_URL`, lihat bagian "Dua versi"), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET`, `NEXT_PUBLIC_DEMO_MODE=true`, `DEMO_PASSWORD`, `SEED_PASSWORD`, `CRON_SECRET`. Diunggah dari `.env` lewat CLI (nilai tidak pernah ditulis di chat).
 - **Cron anti-pause** aktif: `vercel.json` → `/api/cron/keepalive` setiap hari 03:00 UTC (10:00 WIB), dilindungi `CRON_SECRET`.
 - **Git belum tersambung ke Vercel** (Vercel GitHub App belum diberi akses ke repo private) → push ke GitHub **tidak** otomatis deploy. Cara deploy sekarang, dari folder proyek:
   ```cmd
@@ -280,11 +283,15 @@ Pola penting:
 - Vercel Hobby **non-komersial** — cukup untuk demo; untuk operasional resmi pindah ke Pro atau server perusahaan.
 
 ### 8.2 Fase 3
-- **Dashboard Monitoring** (mockup hal. 19) untuk OPTR & ROSIT: kartu KPI, grafik **Kasus per tahap**, **Tren kerusakan per bulan**, **Kerusakan per jenis**, **Status unit** (Aktif/Repair/Backup/Hilang), ringkasan per estate, **total biaya per estate** (query siap di `docs/queries.sql` q13–q14). **Tanpa widget SLA.** Asisten & Vendor tetap dashboard sederhana. Perlu library grafik (mis. Recharts) — cek kompatibilitas Node 22.11.
+Sudah selesai di Advanced (lihat bagian "Versi Advanced" & "Permintaan senior"):
+- ✅ **Dashboard Monitoring** — dibuat sebagai dashboard grafik Advanced (recharts 3.11.2, berjalan di Node 22.11), dipakai **semua role** dengan cakupan wilayah masing-masing (bukan hanya OPTR & ROSIT seperti rencana awal). Tanpa widget SLA. *Catatan:* grafik **total biaya per estate** (`docs/queries.sql` q13–q14) belum ada di dashboard.
+- ✅ **Popup "Detail Laporan"** (mockup hal. 15) — selesai 2 Des.
+
+Belum dikerjakan:
 - **PDF per kasus** (Download Laporan): info, timeline, hasil checklist tiap tahap, catatan, thumbnail foto — di halaman detail & halaman tahap (mockup hal. 9 "Print Laporan" / "Download Laporan").
 - **Export Excel** untuk Daftar Kasus & Database GPS.
 - **Notifikasi dalam aplikasi**: tabel `Notification` sudah ada tapi belum diisi/ditampilkan. Isi saat kasus pindah tahap (ke user pemegang tahap berikutnya sesuai wilayah) + ikon lonceng di header.
-- **Popup "Detail Laporan"** (mockup hal. 15) dari tombol "Lihat detail" di tabel, dengan tombol "Lanjut Laporan" ke halaman detail (saat ini "Lihat detail" langsung ke halaman Detail Kasus).
+- **Export dashboard** PDF/gambar (digabung dengan pekerjaan PDF) dan **"kasus tertahan lama"** (menunggu senior, terkait SLA).
 
 ---
 
