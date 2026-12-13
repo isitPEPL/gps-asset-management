@@ -61,7 +61,7 @@ export default async function TahapPage({ params }: { params: Promise<{ id: stri
       </p>
       {stage === "PENGECEKAN_AWAL" && (
         <div className="mb-5 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-          Draf {c.number} · Lakukan pengecekan. Bila gangguan belum selesai, lanjutkan ke Berita Acara.
+          Draft {c.number} · Lakukan pengecekan. Bila gangguan belum selesai, lanjutkan ke Berita Acara.
         </div>
       )}
       <StageForm

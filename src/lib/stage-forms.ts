@@ -34,7 +34,8 @@ export const DOC_MIME = [
 ];
 
 /** Kategori lampiran dicatat di data tahap sebagai daftar path (satu per baris). */
-export const FILE_FIELDS = { baPath: "Berita Acara", gpsProofPaths: "Bukti GPS", receiptPaths: "Surat terima" } as const;
+// gpsProofPaths & receiptPaths hanya untuk menampilkan data lama (sebelum keduanya digabung).
+export const FILE_FIELDS = { baPath: "Berita Acara", rositProofPaths: "Bukti GPS & Surat Terima", gpsProofPaths: "Bukti GPS", receiptPaths: "Surat terima" } as const;
 export type FileField = keyof typeof FILE_FIELDS;
 export const pathList = (v: unknown): string[] => (typeof v === "string" && v ? v.split("\n") : []);
 
@@ -57,14 +58,13 @@ export function validateStep(stage: Stage, action: Action, p: StepPayload, ctx: 
         if (!req(p.data.pemanen)) errors.push("Pemanen wajib diisi.");
         if (!req(p.data.damageType)) errors.push("Jenis kerusakan wajib diisi.");
         if (!req(p.data.chronology)) errors.push("Kronologi wajib diisi.");
-        if (!filesIn(p, "baPath").some((a) => DOC_MIME.includes(a.mime))) errors.push("Unggah file Berita Acara yang sudah ditandatangani manager kebun (PDF / Word).");
+        if (!filesIn(p, "baPath").some((a) => DOC_MIME.includes(a.mime))) errors.push("Upload file Berita Acara yang sudah ditandatangani manager kebun (PDF / Word).");
       }
       break;
     case "VERIFIKASI_ROSIT":
       requireChecklist();
       if (action === "SEND_TO_OPTR") {
-        if (!filesIn(p, "gpsProofPaths").length) errors.push("Unggah bukti GPS.");
-        if (!filesIn(p, "receiptPaths").length) errors.push("Unggah surat terima.");
+        if (!filesIn(p, "rositProofPaths").length) errors.push("Upload bukti GPS dan surat terima.");
       }
       break;
     case "PEMERIKSAAN_OPTR":

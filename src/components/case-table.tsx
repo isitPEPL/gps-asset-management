@@ -8,7 +8,7 @@ import { Badge, EmptyState, buttonClass } from "./ui";
 import { CaseDetailButton } from "./case-detail-popup";
 
 export function StageBadge({ stage, isDraft, duration }: { stage: Stage; isDraft?: boolean; duration?: string }) {
-  if (isDraft && stage === "PENGECEKAN_AWAL") return <Badge tone="info">Draf</Badge>;
+  if (isDraft && stage === "PENGECEKAN_AWAL") return <Badge tone="info">Draft</Badge>;
   if (stage === "SELESAI" || stage === "SELESAI_DI_ESTATE") return <Badge tone="ok">{STAGE_LABEL[stage]}{duration && ` · ${duration}`}</Badge>;
   if (stage === "PERBAIKAN_VENDOR") return <Badge tone="warn">{STAGE_LABEL[stage]}</Badge>;
   return <Badge tone="blue">{STAGE_LABEL[stage]}</Badge>;
@@ -36,7 +36,7 @@ export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: {
             {has("kerusakan") && <th className="px-4 py-2.5">Kerusakan</th>}
             {has("garansi") && <th className="px-4 py-2.5">Garansi</th>}
             {has("tahap") && <th className="px-4 py-2.5">Tahap</th>}
-            {has("lama") && <th className="px-4 py-2.5">Lama</th>}
+            {has("lama") && <th className="px-4 py-2.5">Durasi</th>}
             <th className="px-4 py-2.5 text-right">Tindakan</th>
           </tr>
         </thead>
@@ -64,8 +64,14 @@ export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: {
               )}
               {has("lama") && (
                 <td className="whitespace-nowrap px-4 py-3">
-                  <p className="text-slate-900" title="Lama di tahap sekarang">{fmtDays(msBetween(stageSince(c), new Date()))}</p>
-                  <p className="text-xs text-slate-500">total {fmtDays(totalMs(c) ?? 0)}</p>
+                  {c.closedAt ? (
+                    <p className="text-slate-500">{finalDuration(c) ? `total ${finalDuration(c)}` : "-"}</p>
+                  ) : (
+                    <>
+                      <p className="text-slate-900" title="Durasi di status sekarang">{fmtDays(msBetween(stageSince(c), new Date()))}</p>
+                      <p className="text-xs text-slate-500">total {fmtDays(totalMs(c) ?? 0)}</p>
+                    </>
+                  )}
                 </td>
               )}
               <td className="px-4 py-3 text-right">

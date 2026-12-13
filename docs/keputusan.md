@@ -94,6 +94,14 @@ Kode backup: `BCK-[ESTATE]-NNN` (backup estate) dan `BCK-[REGION]-NNN` (stok ROS
 5. Unit backup pengganti dipilih Asisten Kebun (KTU hanya registrasi). Asisten Kebun dan KTU masing-masing hanya satu estate.
 6. Daftar kasus menampilkan lama di tahap sekarang dan total durasi kasus selesai.
 
+## Revisi 13 Des 2026 (putaran kedua)
+
+- Durasi status tampil di semua daftar kasus untuk semua role; judul kolom "Lama" menjadi "Durasi". Kasus selesai hanya menampilkan total.
+- ROSIT: Bukti GPS dan Surat Terima diupload di satu isian (minimal satu file); data lama tetap tampil.
+- Istilah di tampilan: "Upload" (bukan "Unggah") dan "Draft" (bukan "Draf").
+- Stok ROSIT (region) dibuka di halaman tersendiri `/stok-backup/rosit`, menggantikan popup.
+- Panduan "Alur stok backup" di halaman Stok Backup dihapus.
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
 - Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.

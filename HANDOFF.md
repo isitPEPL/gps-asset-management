@@ -37,8 +37,9 @@ Aturan:
 - **Role `KTU`** (Kepala Tata Usaha, satu per estate, `Estate.ktuId`): hanya mendaftarkan GPS baru (dipakai pemanen / backup estate), langsung aktif. Akun `ktu.[estate]@demo.local` lewat `npm run db:ktu` (`prisma/add-ktu.ts`, aditif). OPTR tetap bisa mendaftarkan.
 - **Berita Acara**: wajib unggah file bertanda tangan manager (PDF/Word, maks 5 MB); foto kerusakan opsional.
 - **Verifikasi ROSIT**: wajib "Bukti GPS" dan "Surat terima" sebelum Kirim ke OPTR.
-- **Isi ulang backup**: checklist unit stok ROSIT (No, Region, Estate, IMEI), tanpa nomor surat jalan; kartu region bisa diklik untuk melihat IMEI (`stok-backup/region-stock.tsx`).
+- **Isi ulang backup**: checklist unit stok ROSIT (No, Region, Estate, IMEI), tanpa nomor surat jalan; kartu "Stok ROSIT (region)" dan kartu region membuka halaman daftar IMEI (`stok-backup/rosit/page.tsx`).
 - **Durasi** (`src/lib/duration.ts`): kolom "Lama" di "Menunggu tindakan saya", "Selesai · N hari" di "Semua kasus", lama per tahap di popup detail. Dihitung per 24 jam dibulatkan ke bawah, jadi jumlah per tahap bisa lebih kecil dari total.
+- **Putaran kedua 13 Des:** kolom "Durasi" juga di "Semua kasus"; upload Bukti GPS & Surat Terima digabung jadi satu isian (`rositProofPaths`), menggantikan dua isian di atas; kata "Unggah"→"Upload", "Draf"→"Draft"; panduan "Alur stok backup" dihapus.
 - **Di database asli (13 Des 2026):** migrasi `20261213000000_estate_ktu` diterapkan, 73 akun KTU dibuat (`db:ktu`), bucket Supabase menerima Word; deploy produksi sesudahnya. Di situs online baru halaman login yang dicek.
 
 ---

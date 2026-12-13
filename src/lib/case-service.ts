@@ -38,7 +38,7 @@ export async function startCase(user: CurrentUser, imei: string): Promise<{ case
     where: { deviceId: device.id, stage: { notIn: ["SELESAI", "SELESAI_DI_ESTATE"] } },
     select: { id: true, number: true },
   });
-  if (open) return { caseId: open.id }; // lanjutkan kasus/draf yang sudah ada
+  if (open) return { caseId: open.id }; // lanjutkan kasus/draft yang sudah ada
 
   const estate = user.estate;
   const created = await prisma.$transaction(async (tx) => {
@@ -54,7 +54,7 @@ export async function startCase(user: CurrentUser, imei: string): Promise<{ case
       },
     });
     await tx.activityLog.create({
-      data: { caseId: c.id, actorId: user.id, role: user.role, stage: "PENGECEKAN_AWAL", description: `Draf ${c.number} dibuat untuk IMEI ${device.imei}.` },
+      data: { caseId: c.id, actorId: user.id, role: user.role, stage: "PENGECEKAN_AWAL", description: `Draft ${c.number} dibuat untuk IMEI ${device.imei}.` },
     });
     return c;
   });

@@ -8,18 +8,7 @@ import { fmtDate } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Select, buttonClass, cn } from "@/components/ui";
 import { CaseDetailButton } from "@/components/case-detail-popup";
 import { RefillBackupButton } from "@/components/backup-buttons";
-import { RegionStock } from "./region-stock";
 import { AddBackupButton, BackupInventory, OptrStockPanel, ReceiveVendorButton, type InventoryUnit } from "./backup-inventory";
-
-/** Alur stok dari senior. Estimasi hari hanya panduan, bukan SLA (Q71). */
-const FLOW = [
-  { who: "Estate", text: "GPS rusak langsung diganti backup estate (±10% dari unit aktif)." },
-  { who: "Estate → ROSIT", text: "Unit rusak dikirim ke ROSIT." },
-  { who: "ROSIT → Estate", text: "ROSIT mengisi ulang backup estate dari stok region (±3 hari)." },
-  { who: "ROSIT → OPTR → Vendor", text: "Notifikasi kebutuhan stok pengganti." },
-  { who: "Vendor → OPTR", text: "Vendor mengirim stok ke OPTR (±2 hari)." },
-  { who: "OPTR → ROSIT", text: "OPTR mengecek lalu mengirim ke stok ROSIT (±7 hari; total ±9 hari)." },
-];
 
 export default async function StokBackupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
@@ -67,22 +56,10 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
 
       <div className={cn("mb-5 grid gap-4 sm:grid-cols-2", isOptr ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
         <Stat icon={<Boxes className="h-4 w-4" />} label="Backup di estate" value={data.stats.atEstate} hint={`${data.stats.belowTarget} estate di bawah target 10%`} tone="green" />
-        <Stat icon={<Warehouse className="h-4 w-4" />} label="Stok ROSIT (region)" value={data.stats.atRosit} hint="Untuk mengisi ulang backup estate" tone="amber" />
+        <Stat icon={<Warehouse className="h-4 w-4" />} label="Stok ROSIT (region)" value={data.stats.atRosit} hint={user.role === "ASISTEN_KEBUN" ? "Untuk mengisi ulang backup estate" : "Klik untuk melihat daftar IMEI"} tone="amber" href={user.role === "ASISTEN_KEBUN" ? undefined : "/stok-backup/rosit"} />
         {isOptr && <Stat icon={<Factory className="h-4 w-4" />} label="Stok dari vendor di OPTR" value={data.stats.atOptr} hint="Menunggu dicek & dikirim ke ROSIT" />}
         <Stat icon={<AlertTriangle className="h-4 w-4" />} label="GPS rusak belum diganti" value={data.stats.needs} hint="Pemanen belum memakai backup" tone="brand" highlight={data.stats.needs > 0} />
       </div>
-
-      <details className="mb-5 rounded-lg border border-slate-200 bg-white text-sm">
-        <summary className="cursor-pointer px-4 py-3 font-medium text-slate-800">Alur stok backup (panduan, bukan SLA)</summary>
-        <ol className="grid gap-2 border-t border-slate-100 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
-          {FLOW.map((s, i) => (
-            <li key={i} className="rounded-md bg-slate-50 px-3 py-2">
-              <span className="text-xs font-semibold text-brand-700">{i + 1}. {s.who}</span>
-              <span className="block text-xs text-slate-600">{s.text}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
 
       <Card className="mb-5">
         <CardHeader
@@ -150,13 +127,22 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
 
       {user.role !== "ASISTEN_KEBUN" && (
         <Card className="mb-5">
-          <CardHeader title="Stok ROSIT per region" subtitle="Klik region untuk melihat IMEI yang tersedia · target 10% dari unit aktif (indikator saja)" />
-          <RegionStock
-            regions={data.perRegion.map((r) => ({
-              ...r,
-              units: data.rositStock.filter((u) => u.backupRegionId === r.id).map((u) => ({ id: u.id, imei: u.imei, code: u.backupCode ?? "-" })),
-            }))}
-          />
+          <CardHeader title="Stok ROSIT per region" subtitle="Klik region untuk membuka daftar IMEI yang tersedia · target 10% dari unit aktif (indikator saja)" />
+          <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.perRegion.map((r) => (
+              <Link
+                key={r.id}
+                href={`/stok-backup/rosit?region=${encodeURIComponent(r.code)}`}
+                className={cn("rounded-md border px-3 py-2 text-sm hover:border-brand-600", r.stock < r.target ? "border-brand-200 bg-brand-50/40" : "border-slate-200")}
+              >
+                <span className="flex items-center justify-between">
+                  <b className="text-slate-900">{r.code}</b>
+                  <span className={cn("text-xs font-medium", r.stock < r.target ? "text-brand-700" : "text-green-700")}>{r.stock} / {r.target}</span>
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">{r.active.toLocaleString("id-ID")} unit aktif</span>
+              </Link>
+            ))}
+          </div>
         </Card>
       )}
 
@@ -214,13 +200,14 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
   );
 }
 
-function Stat({ icon, label, value, hint, tone, highlight }: { icon: React.ReactNode; label: string; value: number; hint: string; tone?: "green" | "amber" | "brand"; highlight?: boolean }) {
+function Stat({ icon, label, value, hint, tone, highlight, href }: { icon: React.ReactNode; label: string; value: number; hint: string; tone?: "green" | "amber" | "brand"; highlight?: boolean; href?: string }) {
   const chip = tone === "green" ? "bg-green-50 text-green-700" : tone === "amber" ? "bg-amber-50 text-amber-700" : tone === "brand" ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-700";
-  return (
-    <Card className={cn("p-5", highlight && "border-2 border-brand-600")}>
+  const card = (
+    <Card className={cn("h-full p-5", highlight && "border-2 border-brand-600", href && "transition hover:border-brand-600")}>
       <p className="flex items-center gap-2 text-sm font-medium text-slate-700"><span className={cn("flex h-7 w-7 items-center justify-center rounded-md", chip)}>{icon}</span>{label}</p>
       <p className="mt-3 text-3xl font-semibold text-slate-900">{value.toLocaleString("id-ID")}</p>
       <p className="mt-1 text-xs text-slate-500">{hint}</p>
     </Card>
   );
+  return href ? <Link href={href}>{card}</Link> : card;
 }

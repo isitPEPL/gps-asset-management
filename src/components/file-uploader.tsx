@@ -74,7 +74,7 @@ export function FileUploader({
           {value.length === 0 ? <span className="text-slate-400">Belum ada file terlampir</span> : `${value.length} file terlampir · ${value.map((v) => v.name).join(" · ")}`}
         </p>
         <Button type="button" variant="secondary" disabled={busy || disabled} onClick={() => input.current?.click()}>
-          {busy ? "Mengunggah..." : buttonLabel}
+          {busy ? "Mengupload..." : buttonLabel}
         </Button>
         <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => handle(e.target.files)} />
       </div>

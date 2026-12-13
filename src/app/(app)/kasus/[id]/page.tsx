@@ -140,7 +140,7 @@ export default async function DetailKasusPage({ params }: { params: Promise<{ id
               {owner ? (
                 <>
                   <Badge tone="blue">Pemilik tahap: {ROLE_LABEL[owner]}</Badge>
-                  <p className="text-slate-700">Tahap saat ini: <b>{STAGE_LABEL[stage]}</b>{c.isDraft && stage === "PENGECEKAN_AWAL" ? " (draf)" : ""}.</p>
+                  <p className="text-slate-700">Tahap saat ini: <b>{STAGE_LABEL[stage]}</b>{c.isDraft && stage === "PENGECEKAN_AWAL" ? " (draft)" : ""}.</p>
                   {isMine ? (
                     <Link href={`/kasus/${c.id}/tahap`} className={buttonClass("primary", "w-full")}>
                       Lanjutkan {STAGE_LABEL[stage].toLowerCase()}

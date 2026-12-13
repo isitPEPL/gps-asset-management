@@ -82,7 +82,7 @@ export function StageForm(props: StageFormProps) {
   function saveDraft() {
     start(async () => {
       const res = await saveDraftAction(caseId, payload());
-      if (res.ok) toast.success("Draf disimpan.");
+      if (res.ok) toast.success("Draft disimpan.");
       else toast.error(res.error);
     });
   }
@@ -205,14 +205,12 @@ export function StageForm(props: StageFormProps) {
           {notesBlock}
           {photoBlock}
           {stage === "VERIFIKASI_ROSIT" && (
-            <div className="grid gap-4 md:grid-cols-2">
-              {(["gpsProofPaths", "receiptPaths"] as const).map((field) => (
-                <div key={field} className="min-w-0">
-                  <Label required>{FILE_FIELDS[field]}</Label>
-                  <FileUploader caseId={caseId} {...fileField(field)} buttonLabel="Unggah" disabled={pending} />
-                  <p className="mt-1 text-xs text-slate-500">Wajib sebelum dikirim ke OPTR.</p>
-                </div>
-              ))}
+            <div>
+              <Label required>
+                Upload <mark className="rounded bg-amber-100 px-1 font-semibold text-amber-900">Bukti GPS</mark> dan <mark className="rounded bg-amber-100 px-1 font-semibold text-amber-900">Surat Terima</mark>
+              </Label>
+              <FileUploader caseId={caseId} {...fileField("rositProofPaths")} buttonLabel="Upload" disabled={pending} />
+              <p className="mt-1 text-xs text-slate-500">Wajib sebelum dikirim ke OPTR. Boleh lebih dari satu file.</p>
             </div>
           )}
 
@@ -228,7 +226,7 @@ export function StageForm(props: StageFormProps) {
               <>
                 {actionButtons()}
                 <Button type="button" variant="ghost" disabled={pending} onClick={saveDraft}>
-                  Simpan draf
+                  Simpan draft
                 </Button>
               </>
             )}
@@ -289,7 +287,7 @@ export function StageForm(props: StageFormProps) {
                   caseId={caseId}
                   {...fileField("baPath")}
                   multiple={false}
-                  buttonLabel="Unggah file"
+                  buttonLabel="Upload file"
                   hint="PDF / Word · Maks. 5 MB"
                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   disabled={pending}
@@ -307,7 +305,7 @@ export function StageForm(props: StageFormProps) {
                 />
               </div>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                <Button type="button" variant="secondary" disabled={pending} onClick={saveDraft}>Simpan draf</Button>
+                <Button type="button" variant="secondary" disabled={pending} onClick={saveDraft}>Simpan draft</Button>
                 {actionButtons((a) => a === "SEND_TO_ROSIT")}
               </div>
             </div>
