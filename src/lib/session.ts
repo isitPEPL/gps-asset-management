@@ -27,6 +27,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     where: { id: session.user.id },
     include: {
       estate: { include: { region: true } },
+      ktuEstate: { include: { region: true } },
       division: { include: { estate: { include: { region: true } } } },
       regions: { include: { estates: true }, orderBy: { code: "asc" } },
       vendor: true,
@@ -40,7 +41,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: u.role,
     jabatan: u.jabatan,
     estate: (() => {
-      const e = u.estate ?? u.division?.estate;
+      const e = u.estate ?? u.ktuEstate ?? u.division?.estate;
       return e ? { id: e.id, code: e.code, name: e.name, region: { id: e.region.id, code: e.region.code } } : null;
     })(),
     division: u.division ? { id: u.division.id, code: u.division.code } : null,
@@ -57,11 +58,13 @@ export async function requireUser(): Promise<CurrentUser> {
 
 /**
  * Filter kasus yang boleh dilihat user:
- *  Asisten Kebun → estatenya; ROSIT → region-regionnya; OPTR → semua;
+ *  KTU → tidak ikut alur kasus; Asisten Kebun → estatenya; ROSIT → region-regionnya; OPTR → semua;
  *  Vendor → kasus yang pernah diteruskan ke vendor.
  */
 export function caseScope(user: CurrentUser): Prisma.CaseWhereInput {
   switch (user.role) {
+    case "KTU":
+      return { id: "__none__" };
     case "ASISTEN_KEBUN":
       if (user.division) {
         const code = user.division.code;
@@ -88,6 +91,10 @@ export function caseScope(user: CurrentUser): Prisma.CaseWhereInput {
 /** Filter perangkat yang boleh dilihat user. */
 export function deviceScope(user: CurrentUser): Prisma.DeviceWhereInput {
   switch (user.role) {
+    case "KTU": {
+      const id = user.estate?.id ?? "__none__";
+      return { OR: [{ ownerEstateId: id }, { userEstateId: id }, { backupEstateId: id }] };
+    }
     case "ASISTEN_KEBUN":
       if (user.division) return { userEstateId: user.estate?.id ?? "__none__", division: user.division.code };
       return { OR: [{ ownerEstateId: user.estate?.id ?? "__none__" }, { userEstateId: user.estate?.id ?? "__none__" }] };
@@ -111,6 +118,8 @@ export function deviceScope(user: CurrentUser): Prisma.DeviceWhereInput {
 /** Label wilayah untuk sidebar. */
 export function scopeLabel(user: CurrentUser): { title: string; line1: string; line2: string } {
   switch (user.role) {
+    case "KTU":
+      return { title: "WILAYAH", line1: user.estate?.code ?? "-", line2: user.estate ? `Region ${user.estate.region.code} · Estate ${user.estate.code}` : "" };
     case "ASISTEN_KEBUN":
       if (user.division) return { title: "WILAYAH", line1: `Divisi ${user.division.code}`, line2: user.estate ? `Estate ${user.estate.code} · Region ${user.estate.region.code}` : "" };
       return { title: "WILAYAH", line1: user.estate?.code ?? "-", line2: user.estate ? `Region ${user.estate.region.code} · Estate ${user.estate.code}` : "" };

@@ -33,6 +33,16 @@ Aturan:
 - **Stok Backup – flow senior** (Q65–Q72, lihat `docs/keputusan.md`; menggantikan Q60–Q61): backup di estate dipakai langsung & permanen (`Case.swapDeviceId`, `swapBackupTx`), GPS rusak berakhir di stok ROSIT (aksi workflow `TO_STOCK`, `toRositStockTx`), ROSIT isi ulang backup estate (`moveBackup`), OPTR terima stok vendor & kirim ke ROSIT (`receiveVendorStock`, `sendStockToRosit`). UI: `stok-backup/page.tsx`, `stok-backup/backup-inventory.tsx`, `components/backup-buttons.tsx`, `components/case-backup-panel.tsx`, pilihan di Berita Acara (`stage-form.tsx`). Lokasi unit backup: `backupEstateId` terisi = di estate; hanya `backupRegionId` = stok ROSIT; keduanya kosong = di OPTR. Stok saat ini **0 unit** — perlu diisi.
 - Belum dibuat: export dashboard PDF/gambar (digabung dengan pekerjaan PDF), "kasus tertahan lama" (menunggu senior, terkait SLA), notifikasi, PDF per kasus, export Excel.
 
+### Revisi 13 Des 2026 (hanya Advanced) — kode selesai & diuji lokal, **BELUM commit, BELUM deploy, database asli BELUM diubah**
+- **Role `KTU`** (Kepala Tata Usaha, satu per estate, `Estate.ktuId`): hanya mendaftarkan GPS baru (dipakai pemanen / backup estate), langsung aktif. Akun `ktu.[estate]@demo.local` lewat `npm run db:ktu` (`prisma/add-ktu.ts`, aditif). OPTR tetap bisa mendaftarkan.
+- **Berita Acara**: wajib unggah file bertanda tangan manager (PDF/Word, maks 5 MB); foto kerusakan opsional.
+- **Verifikasi ROSIT**: wajib "Bukti GPS" dan "Surat terima" sebelum Kirim ke OPTR.
+- **Isi ulang backup**: checklist unit stok ROSIT (No, Region, Estate, IMEI), tanpa nomor surat jalan; kartu region bisa diklik untuk melihat IMEI (`stok-backup/region-stock.tsx`).
+- **Durasi** (`src/lib/duration.ts`): kolom "Lama" di "Menunggu tindakan saya", "Selesai · N hari" di "Semua kasus", lama per tahap di popup detail. Dihitung per 24 jam dibulatkan ke bawah, jadi jumlah per tahap bisa lebih kecil dari total.
+- **Sebelum dipakai di database asli** (perlu izin user, urut): (1) migrasi aditif `20261213000000_estate_ktu` (`npm run db:deploy`) — kode baru **gagal** tanpa ini; (2) `npm run db:ktu`; (3) izinkan tipe Word di bucket Supabase Storage; (4) baru deploy.
+
+---
+
 ## 0. Ringkasan 30 detik
 
 - Web app untuk alur **pemeliharaan GPS pekerja kebun** (PT SMART Tbk): Asisten Kebun melapor GPS rusak → ROSIT/REGMIS verifikasi → OPTR periksa → Vendor CAVEO perbaiki & kirim unit pengganti → QC OPTR → ROSIT → Asisten terima & tutup.
@@ -238,7 +248,7 @@ Pola penting:
 - Override `window.confirm = () => true` sebelum klik tombol kirim.
 - Upload diuji dengan File dari `<canvas>` lewat `DataTransfer` ke input file.
 - Login cepat via `fetch('/api/auth/sign-in/email', {method:'POST', body: JSON {email,password}})`.
-- Setelah pengujian **selalu `npm run db:seed`** agar data demo bersih.
+- ⚠️ **Jangan `db:seed` di database `.env`** (berisi data asli). Uji dengan PostgreSQL lokal sementara: `initdb` (C:\Program Files\PostgreSQL\18\bin) di folder temp port 55432, set `DATABASE_URL`+`DIRECT_URL` ke sana, `npx prisma migrate deploy`, `npm run db:seed:dummy`, `npm run db:ktu`; Supabase Storage diganti server tiruan lewat `SUPABASE_URL` (jangan menulis ke bucket asli).
 
 ---
 

@@ -7,6 +7,13 @@ import { requestUploadAction } from "@/app/(app)/kasus/actions";
 import type { AttachmentInput } from "@/lib/stage-forms";
 import { Button } from "./ui";
 
+/** Sebagian komputer tidak mengisi tipe file Word; tentukan dari ekstensinya. */
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
 /** Upload foto/dokumen langsung ke storage. Foto dikompres di browser (maks ~1 MB) agar kuota hemat. */
 export function FileUploader({
   caseId,
@@ -16,6 +23,7 @@ export function FileUploader({
   buttonLabel = "Tambah foto",
   hint = "JPG / PNG / PDF · Maks. 5 MB per file",
   disabled,
+  multiple = true,
 }: {
   caseId: string;
   value: AttachmentInput[];
@@ -24,6 +32,7 @@ export function FileUploader({
   buttonLabel?: string;
   hint?: string;
   disabled?: boolean;
+  multiple?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -38,19 +47,20 @@ export function FileUploader({
         if (file.type.startsWith("image/")) {
           file = await imageCompression(file, { maxSizeMB: 1, maxWidthOrHeight: 1600, useWebWorker: true });
         }
-        const res = await requestUploadAction(caseId, { name: original.name, mime: file.type, size: file.size });
+        const mime = file.type || MIME_BY_EXT[original.name.split(".").pop()?.toLowerCase() ?? ""] || "";
+        const res = await requestUploadAction(caseId, { name: original.name, mime, size: file.size });
         if (!res.ok) {
           toast.error(`${original.name}: ${res.error}`);
           continue;
         }
-        const put = await fetch(res.signedUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+        const put = await fetch(res.signedUrl, { method: "PUT", body: file, headers: { "Content-Type": mime } });
         if (!put.ok) {
           toast.error(`${original.name}: upload gagal.`);
           continue;
         }
-        added.push({ path: res.path, name: original.name, mime: file.type, size: file.size });
+        added.push({ path: res.path, name: original.name, mime, size: file.size });
       }
-      if (added.length) onChange([...value, ...added]);
+      if (added.length) onChange(multiple ? [...value, ...added] : added.slice(-1));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -66,7 +76,7 @@ export function FileUploader({
         <Button type="button" variant="secondary" disabled={busy || disabled} onClick={() => input.current?.click()}>
           {busy ? "Mengunggah..." : buttonLabel}
         </Button>
-        <input ref={input} type="file" multiple accept={accept} className="hidden" onChange={(e) => handle(e.target.files)} />
+        <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => handle(e.target.files)} />
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
         <span>{hint}</span>

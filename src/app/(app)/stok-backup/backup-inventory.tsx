@@ -101,7 +101,6 @@ function MoveModal({ unit, estates, onClose }: { unit: InventoryUnit; estates: {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [to, setTo] = useState(estates[0]?.id ?? (unit.estate ? "ROSIT" : ""));
-  const [reference, setReference] = useState("");
   const [error, setError] = useState("");
   return (
     <Modal
@@ -117,10 +116,6 @@ function MoveModal({ unit, estates, onClose }: { unit: InventoryUnit; estates: {
             {unit.estate && <option value="ROSIT">Kembali ke stok ROSIT {unit.region.code}</option>}
           </Select>
         </div>
-        <div>
-          <Label>No. surat jalan / kode pengiriman</Label>
-          <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="SJ-ROS-04" />
-        </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>Batal</Button>
@@ -129,7 +124,7 @@ function MoveModal({ unit, estates, onClose }: { unit: InventoryUnit; estates: {
             disabled={pending || !to}
             onClick={() =>
               start(async () => {
-                const res = await moveBackupAction(unit.id, to === "ROSIT" ? null : to, reference);
+                const res = await moveBackupAction(unit.id, to === "ROSIT" ? null : to);
                 if (!res.ok) return setError(res.error);
                 toast.success(res.message);
                 onClose();

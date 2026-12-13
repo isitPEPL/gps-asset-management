@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
-import { addBackupUnit, moveBackup, receiveVendorStock, returnBackup, sendStockToRosit, swapBackup } from "@/lib/device-service";
+import { addBackupUnit, moveBackup, moveBackupMany, receiveVendorStock, returnBackup, sendStockToRosit, swapBackup } from "@/lib/device-service";
 import { prisma } from "@/lib/db";
 import { WorkflowError } from "@/lib/workflow";
 
@@ -49,11 +49,21 @@ export async function addBackupUnitAction(input: { imei: string; location: strin
 }
 
 /** estateId null = tarik kembali ke stok ROSIT region. */
-export async function moveBackupAction(deviceId: string, estateId: string | null, reference?: string): Promise<Result> {
+export async function moveBackupAction(deviceId: string, estateId: string | null): Promise<Result> {
   try {
-    const r = await moveBackup(await requireUser(), deviceId, estateId, reference);
+    const r = await moveBackup(await requireUser(), deviceId, estateId);
     refresh();
     return { ok: true, message: `Unit menjadi ${r.target} sebagai ${r.code}.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function refillBackupAction(deviceIds: string[], estateId: string): Promise<Result> {
+  try {
+    const r = await moveBackupMany(await requireUser(), deviceIds, estateId);
+    refresh();
+    return { ok: true, message: `${r.count} unit dikirim menjadi ${r.target}.` };
   } catch (e) {
     return fail(e);
   }
@@ -94,10 +104,10 @@ export type StockUnit = { id: string; code: string; imei: string; estateId: stri
 /**
  * Unit untuk popup "Isi ulang backup estate": stok ROSIT region + backup estate lain di region yang sama.
  */
-export async function getRefillStockAction(estateId: string): Promise<{ ok: true; rosit: StockUnit[]; others: StockUnit[] } | { ok: false; error: string }> {
+export async function getRefillStockAction(estateId: string): Promise<{ ok: true; region: string; rosit: StockUnit[]; others: StockUnit[] } | { ok: false; error: string }> {
   const user = await requireUser();
   if (user.role !== "ROSIT" && user.role !== "OPTR") return { ok: false, error: "Hanya ROSIT / OPTR yang dapat mengisi ulang backup estate." };
-  const estate = await prisma.estate.findUnique({ where: { id: estateId } });
+  const estate = await prisma.estate.findUnique({ where: { id: estateId }, include: { region: true } });
   if (!estate) return { ok: false, error: "Estate tidak ditemukan." };
   if (user.role === "ROSIT" && !user.regions.some((r) => r.id === estate.regionId)) return { ok: false, error: "Estate bukan wilayah Anda." };
   const units = await prisma.device.findMany({
@@ -106,5 +116,5 @@ export async function getRefillStockAction(estateId: string): Promise<{ ok: true
     orderBy: { backupCode: "asc" },
   });
   const map = (u: (typeof units)[number]): StockUnit => ({ id: u.id, code: u.backupCode ?? u.imei, imei: u.imei, estateId: u.backupEstateId, estateCode: u.backupEstate?.code ?? null });
-  return { ok: true, rosit: units.filter((u) => !u.backupEstateId).map(map), others: units.filter((u) => u.backupEstateId).map(map) };
+  return { ok: true, region: estate.region.code, rosit: units.filter((u) => !u.backupEstateId).map(map), others: units.filter((u) => u.backupEstateId).map(map) };
 }

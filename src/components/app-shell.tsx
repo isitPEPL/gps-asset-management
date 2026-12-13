@@ -9,8 +9,8 @@ import type { Role } from "@/lib/roles";
 import { cn } from "./ui";
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard; roles?: Role[] }[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/kasus", label: "Daftar Kasus", icon: ClipboardList },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["ASISTEN_KEBUN", "ROSIT", "OPTR", "VENDOR"] },
+  { href: "/kasus", label: "Daftar Kasus", icon: ClipboardList, roles: ["ASISTEN_KEBUN", "ROSIT", "OPTR", "VENDOR"] },
   { href: "/kasus/baru", label: "Buat Laporan", icon: FilePlus2, roles: ["ASISTEN_KEBUN"] },
   { href: "/stok-backup", label: "Stok Backup", icon: Boxes, roles: ["ASISTEN_KEBUN", "ROSIT", "OPTR"] },
   { href: "/database-gps", label: "Database GPS", icon: Cpu },

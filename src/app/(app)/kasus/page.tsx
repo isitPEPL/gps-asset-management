@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { caseStats, filterOptions, listCases, parseFilters } from "@/lib/case-queries";
 import { Card, CardHeader, PageHeader, buttonClass } from "@/components/ui";
@@ -7,6 +8,7 @@ import { CaseFilterBar } from "@/components/case-filters";
 
 export default async function DaftarKasusPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  if (user.role === "KTU") redirect("/database-gps");
   const filters = parseFilters(await searchParams);
   const [list, stats, options] = await Promise.all([listCases(user, filters), caseStats(user), filterOptions(user)]);
   const params = {
@@ -53,7 +55,7 @@ export default async function DaftarKasusPage({ searchParams }: { searchParams: 
       </Card>
       <Card>
         <CardHeader title={filters.giliran ? "Menunggu tindakan saya" : "Semua kasus"} right={<span className="text-xs text-slate-500">Urutan: pembaruan terbaru</span>} />
-        <CaseTable rows={list.rows} columns={["estate", "kerusakan", "garansi", "tahap"]} emptyText="Tidak ada kasus yang cocok dengan filter." />
+        <CaseTable rows={list.rows} columns={filters.giliran ? ["estate", "kerusakan", "garansi", "tahap", "lama"] : ["estate", "kerusakan", "garansi", "tahap"]} emptyText="Tidak ada kasus yang cocok dengan filter." />
         <Pagination {...list} total={list.total} shown={list.rows.length} basePath="/kasus" params={params} />
       </Card>
     </>

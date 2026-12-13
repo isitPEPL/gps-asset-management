@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { saveDraftAction, submitStepAction } from "@/app/(app)/kasus/actions";
 import type { ChecklistItem, ChecklistValue } from "@/lib/checklists";
 import { DAMAGE_CATEGORIES, DAMAGE_TYPES, WARRANTY_LABEL } from "@/lib/checklists";
-import type { AttachmentInput, StepPayload } from "@/lib/stage-forms";
+import { FILE_FIELDS, pathList, type AttachmentInput, type FileField, type StepPayload } from "@/lib/stage-forms";
 import type { Action, Stage } from "@/lib/workflow";
 import { suggestWarranty } from "@/lib/warranty";
 import { FileUploader } from "./file-uploader";
@@ -39,7 +39,6 @@ const NOTES_LABEL: Partial<Record<Stage, { label: string; required?: boolean; pl
 };
 
 const PHOTO_LABEL: Partial<Record<Stage, { label: string; required?: boolean; button: string }>> = {
-  VERIFIKASI_ROSIT: { label: "Foto", required: true, button: "Tambah foto" },
   PEMERIKSAAN_OPTR: { label: "Bukti pemeriksaan", button: "Tambah lampiran" },
   PERBAIKAN_VENDOR: { label: "Dokumen / foto perbaikan", button: "Tambah lampiran" },
   QC_OPTR: { label: "Bukti QC", button: "Tambah lampiran" },
@@ -99,6 +98,19 @@ export function StageForm(props: StageFormProps) {
       } else toast.error(res.error, { duration: 8000 });
     });
   }
+
+  /** Lampiran per kategori: daftar path disimpan di data[field]. */
+  const fileField = (field: FileField) => {
+    const paths = pathList(data[field]);
+    return {
+      value: attachments.filter((a) => paths.includes(a.path)),
+      onChange: (next: AttachmentInput[]) => {
+        setAttachments((all) => [...all.filter((a) => !paths.includes(a.path)), ...next]);
+        set(field, next.map((a) => a.path).join("\n"));
+      },
+    };
+  };
+  const categorised = (Object.keys(FILE_FIELDS) as FileField[]).flatMap((k) => pathList(data[k]));
 
   const notesCfg = NOTES_LABEL[stage];
   const photoCfg = PHOTO_LABEL[stage];
@@ -192,6 +204,17 @@ export function StageForm(props: StageFormProps) {
 
           {notesBlock}
           {photoBlock}
+          {stage === "VERIFIKASI_ROSIT" && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {(["gpsProofPaths", "receiptPaths"] as const).map((field) => (
+                <div key={field} className="min-w-0">
+                  <Label required>{FILE_FIELDS[field]}</Label>
+                  <FileUploader caseId={caseId} {...fileField(field)} buttonLabel="Unggah" disabled={pending} />
+                  <p className="mt-1 text-xs text-slate-500">Wajib sebelum dikirim ke OPTR.</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
             {stage === "PENGECEKAN_AWAL" ? (
@@ -261,8 +284,27 @@ export function StageForm(props: StageFormProps) {
                 )}
               </div>
               <div>
-                <Label required>Foto</Label>
-                <FileUploader caseId={caseId} value={attachments} onChange={setAttachments} hint="JPG / PNG · Maks. 5 MB per foto · Foto dikompres otomatis." accept="image/jpeg,image/png" disabled={pending} />
+                <Label required>Berita Acara bertanda tangan manager kebun</Label>
+                <FileUploader
+                  caseId={caseId}
+                  {...fileField("baPath")}
+                  multiple={false}
+                  buttonLabel="Unggah file"
+                  hint="PDF / Word · Maks. 5 MB"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  disabled={pending}
+                />
+              </div>
+              <div>
+                <Label>Foto kerusakan (opsional)</Label>
+                <FileUploader
+                  caseId={caseId}
+                  value={attachments.filter((a) => !categorised.includes(a.path))}
+                  onChange={(next) => setAttachments((all) => [...all.filter((a) => categorised.includes(a.path)), ...next])}
+                  hint="JPG / PNG · Maks. 5 MB per foto · Foto dikompres otomatis."
+                  accept="image/jpeg,image/png"
+                  disabled={pending}
+                />
               </div>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                 <Button type="button" variant="secondary" disabled={pending} onClick={saveDraft}>Simpan draf</Button>

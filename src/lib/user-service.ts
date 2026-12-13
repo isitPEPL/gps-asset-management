@@ -12,14 +12,14 @@ function requireOptr(actor: CurrentUser) {
 
 export async function listUsers() {
   return prisma.user.findMany({
-    include: { estate: { include: { region: true } }, division: { include: { estate: { include: { region: true } } } }, regions: { orderBy: { code: "asc" } }, vendor: true },
+    include: { estate: { include: { region: true } }, ktuEstate: { include: { region: true } }, division: { include: { estate: { include: { region: true } } } }, regions: { orderBy: { code: "asc" } }, vendor: true },
     orderBy: [{ role: "asc" }, { name: "asc" }],
   });
 }
 
 export async function assignmentOptions() {
   const [estates, regions, vendors] = await Promise.all([
-    prisma.estate.findMany({ include: { asisten: true, region: true }, orderBy: { code: "asc" } }),
+    prisma.estate.findMany({ include: { asisten: true, ktu: true, region: true }, orderBy: { code: "asc" } }),
     prisma.region.findMany({ include: { rosit: true }, orderBy: { code: "asc" } }),
     prisma.vendor.findMany({ orderBy: { name: "asc" } }),
   ]);
@@ -51,6 +51,12 @@ export async function createUser(actor: CurrentUser, input: NewUserInput) {
     if (!est) throw new WorkflowError("Estate tidak ditemukan.");
     if (est.asisten) throw new WorkflowError(`Estate ${est.code} sudah punya Asisten Kebun (${est.asisten.name}). Satu estate hanya satu asisten.`);
   }
+  if (input.role === "KTU") {
+    if (!input.estateId) throw new WorkflowError("Pilih estate untuk KTU.");
+    const est = await prisma.estate.findUnique({ where: { id: input.estateId }, include: { ktu: true } });
+    if (!est) throw new WorkflowError("Estate tidak ditemukan.");
+    if (est.ktu) throw new WorkflowError(`Estate ${est.code} sudah punya KTU (${est.ktu.name}). Satu estate hanya satu KTU.`);
+  }
   if (input.role === "ROSIT" && !input.regionIds?.length) throw new WorkflowError("Pilih minimal satu region untuk ROSIT / REGMIS.");
 
   const id = randomUUID();
@@ -67,6 +73,7 @@ export async function createUser(actor: CurrentUser, input: NewUserInput) {
     });
     await tx.account.create({ data: { id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: hash } });
     if (input.role === "ASISTEN_KEBUN") await tx.estate.update({ where: { id: input.estateId }, data: { asistenId: id } });
+    if (input.role === "KTU") await tx.estate.update({ where: { id: input.estateId }, data: { ktuId: id } });
     // 1 region = 1 ROSIT: memilih region di sini memindahkan region dari pemegang sebelumnya.
     if (input.role === "ROSIT") await tx.region.updateMany({ where: { id: { in: input.regionIds } }, data: { rositId: id } });
   });

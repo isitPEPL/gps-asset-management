@@ -3,17 +3,23 @@ import type { CaseRow } from "@/lib/case-queries";
 import { STAGE_LABEL, STAGE_OWNER, type Stage } from "@/lib/workflow";
 import { WARRANTY_LABEL } from "@/lib/checklists";
 import { fmtDate } from "@/lib/format";
+import { fmtDays, msBetween, stageSince, totalMs } from "@/lib/duration";
 import { Badge, EmptyState, buttonClass } from "./ui";
 import { CaseDetailButton } from "./case-detail-popup";
 
-export function StageBadge({ stage, isDraft }: { stage: Stage; isDraft?: boolean }) {
+export function StageBadge({ stage, isDraft, duration }: { stage: Stage; isDraft?: boolean; duration?: string }) {
   if (isDraft && stage === "PENGECEKAN_AWAL") return <Badge tone="info">Draf</Badge>;
-  if (stage === "SELESAI" || stage === "SELESAI_DI_ESTATE") return <Badge tone="ok">{STAGE_LABEL[stage]}</Badge>;
+  if (stage === "SELESAI" || stage === "SELESAI_DI_ESTATE") return <Badge tone="ok">{STAGE_LABEL[stage]}{duration && ` · ${duration}`}</Badge>;
   if (stage === "PERBAIKAN_VENDOR") return <Badge tone="warn">{STAGE_LABEL[stage]}</Badge>;
   return <Badge tone="blue">{STAGE_LABEL[stage]}</Badge>;
 }
 
-type Column = "region" | "estate" | "pelapor" | "kerusakan" | "garansi" | "tahap";
+type Column = "region" | "estate" | "pelapor" | "kerusakan" | "garansi" | "tahap" | "lama";
+
+const finalDuration = (c: CaseRow) => {
+  const ms = c.closedAt ? totalMs(c) : null;
+  return ms === null ? undefined : fmtDays(ms);
+};
 
 export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: { rows: CaseRow[]; columns: Column[]; emptyText?: string }) {
   if (rows.length === 0) return <EmptyState>{emptyText}</EmptyState>;
@@ -30,6 +36,7 @@ export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: {
             {has("kerusakan") && <th className="px-4 py-2.5">Kerusakan</th>}
             {has("garansi") && <th className="px-4 py-2.5">Garansi</th>}
             {has("tahap") && <th className="px-4 py-2.5">Tahap</th>}
+            {has("lama") && <th className="px-4 py-2.5">Lama</th>}
             <th className="px-4 py-2.5 text-right">Tindakan</th>
           </tr>
         </thead>
@@ -52,7 +59,13 @@ export function CaseTable({ rows, columns, emptyText = "Belum ada laporan." }: {
               {has("garansi") && <td className="px-4 py-3 text-slate-700">{c.warrantyStatus ? WARRANTY_LABEL[c.warrantyStatus] : "Belum dicek"}</td>}
               {has("tahap") && (
                 <td className="px-4 py-3">
-                  <StageBadge stage={c.stage as Stage} isDraft={c.isDraft} />
+                  <StageBadge stage={c.stage as Stage} isDraft={c.isDraft} duration={finalDuration(c)} />
+                </td>
+              )}
+              {has("lama") && (
+                <td className="whitespace-nowrap px-4 py-3">
+                  <p className="text-slate-900" title="Lama di tahap sekarang">{fmtDays(msBetween(stageSince(c), new Date()))}</p>
+                  <p className="text-xs text-slate-500">total {fmtDays(totalMs(c) ?? 0)}</p>
                 </td>
               )}
               <td className="px-4 py-3 text-right">
@@ -89,5 +102,5 @@ export function Pagination({ page, pages, total, shown, basePath, params }: { pa
 
 export function ownerLabel(stage: Stage) {
   const o = STAGE_OWNER[stage];
-  return o ? { ASISTEN_KEBUN: "Asisten Kebun", ROSIT: "ROSIT", OPTR: "OPTR", VENDOR: "Vendor" }[o] : "-";
+  return o ? { ASISTEN_KEBUN: "Asisten Kebun", KTU: "KTU", ROSIT: "ROSIT", OPTR: "OPTR", VENDOR: "Vendor" }[o] : "-";
 }

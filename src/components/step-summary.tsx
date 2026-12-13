@@ -1,6 +1,7 @@
 import type { CaseDetail } from "@/lib/case-service";
 import { toneOf, CHECKLISTS, DAMAGE_CATEGORIES, OUTCOME_LABEL, WARRANTY_LABEL, type ChecklistValue } from "@/lib/checklists";
 import { fmtDateTime, fmtRupiah } from "@/lib/format";
+import { FILE_FIELDS, pathList, type FileField } from "@/lib/stage-forms";
 import { STAGE_LABEL, TRANSITIONS, type Action, type Stage } from "@/lib/workflow";
 import { roleLabel } from "@/lib/roles";
 import { Badge } from "./ui";
@@ -40,6 +41,11 @@ export function StepSummary({ step, fileUrls, compact }: { step: Step; fileUrls:
   const data = (step.data ?? {}) as Record<string, unknown>;
   const actionLabel = TRANSITIONS[stage]?.[step.action as Action]?.label ?? step.action;
   const items = CHECKLISTS[stage] ?? [];
+  const category = (path: string) => (Object.keys(FILE_FIELDS) as FileField[]).find((k) => pathList(data[k]).includes(path));
+  const fileName = (a: { path: string; name: string }) => {
+    const k = category(a.path);
+    return k ? `${FILE_FIELDS[k]}: ${a.name}` : a.name;
+  };
 
   return (
     <div className="space-y-3 text-sm">
@@ -82,11 +88,12 @@ export function StepSummary({ step, fileUrls, compact }: { step: Step; fileUrls:
             a.mime.startsWith("image/") && fileUrls[a.path] ? (
               <a key={a.id} href={fileUrls[a.path]} target="_blank" rel="noreferrer" className="block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={fileUrls[a.path]} alt={a.name} className="h-20 w-20 rounded border border-slate-200 object-cover" />
+                <img src={fileUrls[a.path]} alt={fileName(a)} className="h-20 w-20 rounded border border-slate-200 object-cover" />
+                {category(a.path) && <span className="mt-1 block text-center text-xs text-slate-500">{FILE_FIELDS[category(a.path)!]}</span>}
               </a>
             ) : (
               <a key={a.id} href={fileUrls[a.path] ?? "#"} target="_blank" rel="noreferrer" className="rounded border border-slate-200 px-2 py-1 text-xs text-brand-700 hover:underline">
-                {a.name}
+                {fileName(a)}
               </a>
             ),
           )}

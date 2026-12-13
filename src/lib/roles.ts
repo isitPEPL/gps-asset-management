@@ -1,8 +1,9 @@
-export const ROLES = ["ASISTEN_KEBUN", "ROSIT", "OPTR", "VENDOR"] as const;
+export const ROLES = ["ASISTEN_KEBUN", "KTU", "ROSIT", "OPTR", "VENDOR"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
   ASISTEN_KEBUN: "Asisten Kebun",
+  KTU: "KTU",
   ROSIT: "ROSIT",
   OPTR: "OPTR",
   VENDOR: "Vendor",

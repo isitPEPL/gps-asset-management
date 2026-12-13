@@ -28,6 +28,7 @@ export type CaseFilters = {
 
 export const OWNED_STAGES: Record<string, Stage[]> = {
   ASISTEN_KEBUN: ["PENGECEKAN_AWAL", "PENERIMAAN"],
+  KTU: [],
   ROSIT: ["VERIFIKASI_ROSIT", "ROSIT_PASCA_QC"],
   OPTR: ["PEMERIKSAAN_OPTR", "QC_OPTR"],
   VENDOR: ["PERBAIKAN_VENDOR"],
@@ -87,7 +88,15 @@ export async function listCases(user: CurrentUser, f: CaseFilters) {
     prisma.case.count({ where: w }),
     prisma.case.findMany({
       where: w,
-      include: { device: true, replacementDevice: true, estate: true, region: true, reporter: true },
+      include: {
+        device: true,
+        replacementDevice: true,
+        estate: true,
+        region: true,
+        reporter: true,
+        steps: { select: { submittedAt: true }, orderBy: { submittedAt: "desc" }, take: 1 },
+        logs: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      },
       orderBy: [{ updatedAt: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -123,7 +132,7 @@ export async function myQueueCount(user: CurrentUser) {
 
 /** Pilihan region & estate untuk filter, sesuai cakupan user. */
 export async function filterOptions(user: CurrentUser): Promise<{ regions: string[]; estates: string[] }> {
-  if (user.role === "ASISTEN_KEBUN") return { regions: user.estate ? [user.estate.region.code] : [], estates: user.estate ? [user.estate.code] : [] };
+  if (user.role === "ASISTEN_KEBUN" || user.role === "KTU") return { regions: user.estate ? [user.estate.region.code] : [], estates: user.estate ? [user.estate.code] : [] };
   if (user.role === "ROSIT") return { regions: user.regions.map((r) => r.code), estates: user.regions.flatMap((r) => r.estates.map((e) => e.code)).sort() };
   const regions = await prisma.region.findMany({ orderBy: { code: "asc" }, include: { estates: { orderBy: { code: "asc" } } } });
   return { regions: regions.map((r) => r.code), estates: regions.flatMap((r) => r.estates.map((e) => e.code)) };

@@ -7,7 +7,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  */
 export const BUCKET = process.env.STORAGE_BUCKET ?? "lampiran";
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-export const ALLOWED_MIME = ["image/jpeg", "image/png", "application/pdf"];
+export const ALLOWED_MIME = [
+  "image/jpeg",
+  "image/png",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
 
 let client: SupabaseClient | null = null;
 function admin(): SupabaseClient {

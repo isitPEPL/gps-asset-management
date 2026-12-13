@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, Clock, Cpu, FolderOpen, ShieldCheck } from "lucide-react";
 import { requireUser, scopeLabel } from "@/lib/session";
 import { roleLabel } from "@/lib/roles";
@@ -14,6 +15,7 @@ const pct = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits:
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  if (user.role === "KTU") redirect("/database-gps");
   const f = parseDashFilters(await searchParams);
   const [d, options, recent, stats] = await Promise.all([
     getDashboard(user, f),

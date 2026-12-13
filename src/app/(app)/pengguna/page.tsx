@@ -12,7 +12,7 @@ export default async function PenggunaPage() {
 
   return (
     <>
-      <PageHeader title="Kelola User" subtitle={`${users.length} akun · Asisten Kebun per estate, ROSIT / REGMIS per region, OPTR, dan Vendor.`} right={<AddUserButton estates={opts.estates.map((e) => ({ id: e.id, code: e.code, region: e.region.code, taken: e.asisten?.name ?? null }))} regions={opts.regions.map((r) => ({ id: r.id, code: r.code, holder: r.rosit?.name ?? null }))} />} />
+      <PageHeader title="Kelola User" subtitle={`${users.length} akun · Asisten Kebun dan KTU per estate, ROSIT / REGMIS per region, OPTR, dan Vendor.`} right={<AddUserButton estates={opts.estates.map((e) => ({ id: e.id, code: e.code, region: e.region.code, taken: e.asisten?.name ?? null, ktuTaken: e.ktu?.name ?? null }))} regions={opts.regions.map((r) => ({ id: r.id, code: r.code, holder: r.rosit?.name ?? null }))} />} />
       <Card>
         <CardHeader title="Daftar akun" />
         <div className="overflow-x-auto">
@@ -35,6 +35,7 @@ export default async function PenggunaPage() {
                   <td className="px-4 py-2.5 text-slate-700">{roleLabel(u.role, u.jabatan)}</td>
                   <td className="px-4 py-2.5 text-slate-700">
                     {u.role === "ASISTEN_KEBUN" ? (u.division ? `Divisi ${u.division.code} · ${u.division.estate.code} · ${u.division.estate.region.code}` : u.estate ? `${u.estate.code} · ${u.estate.region.code}` : "-")
+                      : u.role === "KTU" ? (u.ktuEstate ? `${u.ktuEstate.code} · ${u.ktuEstate.region.code}` : "-")
                       : u.role === "ROSIT" ? (u.regions.map((r) => r.code).join(", ") || "-")
                       : u.role === "VENDOR" ? (u.vendor?.name ?? "-")
                       : "Semua region"}

@@ -100,12 +100,19 @@ async function createDeviceTx(tx: Tx, actor: CurrentUser, input: NewDeviceInput)
       pemanen: input.pemanen?.trim() || null, division: input.division?.trim().toUpperCase() || null, vendorId: vendor?.id, installDate: install, warrantyStart: warranty,
     },
   });
-  await tx.deviceEvent.create({ data: { deviceId: d.id, occurredAt: install ?? new Date(), description: `Instalasi ${estate.code} · perangkat aktif.` } });
+  await tx.deviceEvent.create({ data: { deviceId: d.id, occurredAt: install ?? new Date(), description: `Instalasi ${estate.code} · perangkat aktif. Didaftarkan oleh ${actor.name}.` } });
   return d;
 }
 
+/** OPTR mendaftarkan GPS untuk estate mana pun; KTU hanya untuk estatenya sendiri, langsung aktif. */
 export async function createDevice(actor: CurrentUser, input: NewDeviceInput) {
-  requireRole(actor, ["OPTR"]);
+  requireRole(actor, ["OPTR", "KTU"]);
+  if (actor.role === "KTU") {
+    if (!actor.estate) throw new WorkflowError("Akun KTU belum dihubungkan ke estate.");
+    if (!input.warrantyStart) throw new WorkflowError("Tanggal beli wajib diisi.");
+    if (input.kind === "OPERASIONAL" && !input.pemanen?.trim()) throw new WorkflowError("Pemanen wajib diisi.");
+    input = { ...input, estateCode: actor.estate.code, regionCode: undefined, installDate: undefined };
+  }
   return prisma.$transaction((tx) => createDeviceTx(tx, actor, input));
 }
 
@@ -232,9 +239,28 @@ export async function updateDevice(actor: CurrentUser, deviceId: string, input: 
  *  - stok ROSIT → backup estate (isi ulang backup estate, flow senior ±H+3)
  *  - backup estate → estate lain / kembali ke stok ROSIT (Q64, sementara)
  */
-export async function moveBackup(actor: CurrentUser, deviceId: string, estateId: string | null, reference?: string) {
+export async function moveBackup(actor: CurrentUser, deviceId: string, estateId: string | null) {
   requireRole(actor, ["ROSIT", "OPTR"]);
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => moveBackupTx(tx, actor, deviceId, estateId));
+}
+
+/** Isi ulang backup: beberapa unit sekaligus ke satu estate. Semua berhasil atau tidak sama sekali. */
+export async function moveBackupMany(actor: CurrentUser, deviceIds: string[], estateId: string) {
+  requireRole(actor, ["ROSIT", "OPTR"]);
+  const ids = [...new Set(deviceIds)];
+  if (!ids.length) throw new WorkflowError("Pilih minimal satu unit.");
+  if (ids.length > 50) throw new WorkflowError("Maksimal 50 unit sekali kirim.");
+  return prisma.$transaction(
+    async (tx) => {
+      let target = "";
+      for (const id of ids) ({ target } = await moveBackupTx(tx, actor, id, estateId));
+      return { count: ids.length, target };
+    },
+    { timeout: 60_000 },
+  );
+}
+
+async function moveBackupTx(tx: Tx, actor: CurrentUser, deviceId: string, estateId: string | null) {
     const d = await tx.device.findFirst({
       where: { AND: [{ id: deviceId }, deviceScope(actor)] },
       include: { loans: { where: { returnedAt: null } }, backupEstate: true, backupRegion: true },
@@ -242,12 +268,11 @@ export async function moveBackup(actor: CurrentUser, deviceId: string, estateId:
     if (!d || d.kind !== "BACKUP" || d.status !== "BACKUP" || !d.backupRegion) throw new WorkflowError("Unit backup tidak ditemukan di stok region.");
     if (d.loans.length) throw new WorkflowError(`${d.backupCode} masih tercatat dipinjam, catat kembali dulu.`);
     const from = d.backupEstate ? `backup ${d.backupEstate.code}` : `stok ROSIT ${d.backupRegion.code}`;
-    const ref = reference?.trim() ? ` · ${reference.trim()}` : "";
     if (!estateId) {
       if (!d.backupEstateId) throw new WorkflowError("Unit sudah berada di stok ROSIT.");
       const code = await nextBackupCode(tx, d.backupRegion.code);
       await tx.device.update({ where: { id: d.id }, data: { backupEstateId: null, backupCode: code } });
-      await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Ditarik dari ${from} ke stok ROSIT ${d.backupRegion.code} (${d.backupCode} → ${code}) oleh ${actor.name}${ref}.` } });
+      await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Ditarik dari ${from} ke stok ROSIT ${d.backupRegion.code} (${d.backupCode} → ${code}) oleh ${actor.name}.` } });
       return { code, target: `stok ROSIT ${d.backupRegion.code}` };
     }
     const to = await tx.estate.findUnique({ where: { id: estateId } });
@@ -255,9 +280,8 @@ export async function moveBackup(actor: CurrentUser, deviceId: string, estateId:
     if (to.id === d.backupEstateId) throw new WorkflowError(`Unit sudah menjadi backup ${to.code}.`);
     const code = await nextBackupCode(tx, to.code);
     await tx.device.update({ where: { id: d.id }, data: { backupEstateId: to.id, backupCode: code } });
-    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Dikirim dari ${from} menjadi backup ${to.code} (${d.backupCode} → ${code}) oleh ${actor.name}${ref}.` } });
+    await tx.deviceEvent.create({ data: { deviceId: d.id, description: `Dikirim dari ${from} menjadi backup ${to.code} (${d.backupCode} → ${code}) oleh ${actor.name}.` } });
     return { code, target: `backup ${to.code}` };
-  });
 }
 
 /**

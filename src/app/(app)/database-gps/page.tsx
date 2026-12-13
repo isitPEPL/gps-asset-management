@@ -5,7 +5,7 @@ import { filterOptions } from "@/lib/case-queries";
 import { warrantyDaysLeft } from "@/lib/warranty";
 import { Button, Card, CardHeader, EmptyState, Input, PageHeader, Select, buttonClass, cn } from "@/components/ui";
 import { DeviceStatusBadge } from "@/components/device-badges";
-import { DeviceTools } from "./device-tools";
+import { DeviceTools, RegisterDeviceButton } from "./device-tools";
 import { prisma } from "@/lib/db";
 import { DeviceHistoryProvider, RiwayatCell, SelectableRow } from "./device-selection";
 
@@ -19,6 +19,10 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
   ]);
   const psmList = psmRows.map((r) => r.psm).filter((p): p is string => !!p);
   const isOptr = user.role === "OPTR";
+  const divisions =
+    user.role === "KTU" && user.estate
+      ? (await prisma.division.findMany({ where: { estateId: user.estate.id }, select: { code: true }, orderBy: { code: "asc" } })).map((d) => d.code)
+      : [];
   const qs = (extra: Record<string, string | number | undefined>) => {
     const sp = new URLSearchParams();
     const all = { q: f.q, psm: f.psm, estate: f.estate, region: f.region, status: f.status, page: f.page, ...extra };
@@ -77,6 +81,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
           ))}
         </div>
         {isOptr && <DeviceTools estates={options.estates} />}
+        {user.role === "KTU" && user.estate && <RegisterDeviceButton estate={user.estate.code} divisions={divisions} />}
       </Card>
 
       <DeviceHistoryProvider isOptr={isOptr} initialImei={f.imei}>
@@ -109,7 +114,7 @@ export default async function DatabaseGpsPage({ searchParams }: { searchParams: 
                         <p className="text-xs text-slate-500">{d.assetNo ?? d.backupCode ?? "-"}</p>
                       </td>
                       <td className="px-4 py-2.5 text-slate-700">
-                        {d.kind === "BACKUP" ? `Stok ${d.backupRegion?.code ?? "-"}` : (d.userEstate?.code ?? "-")}
+                        {d.kind === "BACKUP" ? (d.backupEstate ? `Backup ${d.backupEstate.code}` : `Stok ${d.backupRegion?.code ?? "-"}`) : (d.userEstate?.code ?? "-")}
                         {moved && <span className="ml-1 text-xs text-amber-700">(beredar)</span>}
                         {d.division && <span className="block text-xs text-slate-500">{d.division}</span>}
                       </td>

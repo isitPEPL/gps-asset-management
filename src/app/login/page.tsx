@@ -24,6 +24,7 @@ export default async function LoginPage() {
                 </li>
               ))}
               <li><span className="inline-block w-24 font-medium">Asisten lain</span> asisten.[kode estate]@demo.local, mis. asisten.tswe@</li>
+              <li><span className="inline-block w-24 font-medium">KTU lain</span> ktu.[kode estate]@demo.local</li>
               <li><span className="inline-block w-24 font-medium">ROSIT lain</span> rosit.[region]@demo.local, mis. rosit.babel@, rosit.kalteng5@</li>
             </ul>
           </div>

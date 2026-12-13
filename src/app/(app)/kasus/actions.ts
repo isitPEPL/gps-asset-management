@@ -55,7 +55,7 @@ export async function submitStepAction(caseId: string, action: Action, raw: unkn
 export async function requestUploadAction(caseId: string, file: { name: string; mime: string; size: number }): Promise<{ ok: true; signedUrl: string; path: string } | { ok: false; error: string }> {
   const user = await requireUser();
   if (!(await getCaseForUser(user, caseId))) return { ok: false, error: "Kasus tidak ditemukan." };
-  if (!ALLOWED_MIME.includes(file.mime)) return { ok: false, error: "Format file harus JPG, PNG, atau PDF." };
+  if (!ALLOWED_MIME.includes(file.mime)) return { ok: false, error: "Format file harus JPG, PNG, PDF, atau Word." };
   if (file.size > MAX_FILE_BYTES) return { ok: false, error: "Ukuran file maksimal 5 MB." };
   const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-80);
   try {
@@ -90,9 +90,11 @@ export type CaseSummary = {
   outcome: string | null;
   reportedAt: string;
   closedAt: string | null;
+  /** Total lapor → selesai, hanya untuk kasus yang sudah ditutup */
+  totalDuration: string | null;
   chronology: string | null;
   attachments: number;
-  timeline: { stage: string; label: string; role: string; date: string | null; state: "done" | "current" | "pending" }[];
+  timeline: { stage: string; label: string; role: string; date: string | null; duration: string | null; state: "done" | "current" | "pending" }[];
 };
 
 /** Ringkasan kasus untuk popup "Detail Laporan" (mockup hal. 15). */
@@ -104,6 +106,9 @@ export async function getCaseSummaryAction(caseId: string): Promise<{ ok: true; 
   const { ROLE_LABEL } = await import("@/lib/roles");
   const { WARRANTY_LABEL, OUTCOME_LABEL, DAMAGE_CATEGORIES } = await import("@/lib/checklists");
   const { fmtDateTime, fmtDate } = await import("@/lib/format");
+  const { fmtDays, stageDurations, totalMs } = await import("@/lib/duration");
+  const durations = stageDurations(c);
+  const total = c.closedAt ? totalMs(c) : null;
   const stage = c.stage as keyof typeof STAGE_LABEL;
   const path = stage === "SELESAI_DI_ESTATE" ? (["PENGECEKAN_AWAL"] as const) : HAPPY_PATH;
   const lastDate = (s: string) => {
@@ -137,6 +142,7 @@ export async function getCaseSummaryAction(caseId: string): Promise<{ ok: true; 
       outcome: c.outcome ? OUTCOME_LABEL[c.outcome] : null,
       reportedAt: fmtDateTime(c.reportedAt),
       closedAt: c.closedAt ? fmtDateTime(c.closedAt) : null,
+      totalDuration: total === null ? null : fmtDays(total),
       chronology: c.chronology,
       attachments: c.attachments.length,
       timeline: path.map((s) => {
@@ -144,7 +150,8 @@ export async function getCaseSummaryAction(caseId: string): Promise<{ ok: true; 
         const idx = path.indexOf(s as never);
         const cur = path.indexOf(stage as never);
         const state: "done" | "current" | "pending" = s === stage ? "current" : isFinal(stage) || (cur >= 0 && idx < cur) ? "done" : "pending";
-        return { stage: s, label: STAGE_LABEL[s], role: o ? ROLE_LABEL[o] : "", date: lastDate(s), state };
+        const ms = state === "pending" ? undefined : durations.get(s);
+        return { stage: s, label: STAGE_LABEL[s], role: o ? ROLE_LABEL[o] : "", date: lastDate(s), duration: ms === undefined ? null : fmtDays(ms), state };
       }),
     },
   };

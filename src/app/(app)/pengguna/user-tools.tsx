@@ -8,7 +8,7 @@ import { Modal } from "@/components/modal";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import { createUserAction, resetPasswordAction, updateUserAction } from "./actions";
 
-type EstateOpt = { id: string; code: string; region: string; taken: string | null };
+type EstateOpt = { id: string; code: string; region: string; taken: string | null; ktuTaken: string | null };
 type RegionOpt = { id: string; code: string; holder: string | null };
 
 export function AddUserButton({ estates, regions }: { estates: EstateOpt[]; regions: RegionOpt[] }) {
@@ -56,18 +56,21 @@ function AddUserModal({ estates, regions, onClose }: { estates: EstateOpt[]; reg
             </Select>
           </div>
         </div>
-        {role === "ASISTEN_KEBUN" && (
+        {(role === "ASISTEN_KEBUN" || role === "KTU") && (
           <div>
             <Label required>Estate</Label>
             <Select name="estateId" required defaultValue="">
               <option value="" disabled>Pilih estate</option>
-              {estates.map((e) => (
-                <option key={e.id} value={e.id} disabled={!!e.taken}>
-                  {e.code} · {e.region}{e.taken ? ` (sudah dipegang ${e.taken})` : ""}
-                </option>
-              ))}
+              {estates.map((e) => {
+                const holder = role === "KTU" ? e.ktuTaken : e.taken;
+                return (
+                  <option key={e.id} value={e.id} disabled={!!holder}>
+                    {e.code} · {e.region}{holder ? ` (sudah dipegang ${holder})` : ""}
+                  </option>
+                );
+              })}
             </Select>
-            <p className="mt-1 text-xs text-slate-500">Satu estate hanya punya satu Asisten Kebun.</p>
+            <p className="mt-1 text-xs text-slate-500">Satu estate hanya punya satu {ROLE_LABEL[role]}.</p>
           </div>
         )}
         {role === "ROSIT" && (

@@ -8,6 +8,7 @@ import { fmtDate } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Select, buttonClass, cn } from "@/components/ui";
 import { CaseDetailButton } from "@/components/case-detail-popup";
 import { RefillBackupButton } from "@/components/backup-buttons";
+import { RegionStock } from "./region-stock";
 import { AddBackupButton, BackupInventory, OptrStockPanel, ReceiveVendorButton, type InventoryUnit } from "./backup-inventory";
 
 /** Alur stok dari senior. Estimasi hari hanya panduan, bukan SLA (Q71). */
@@ -22,7 +23,7 @@ const FLOW = [
 
 export default async function StokBackupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  if (user.role === "VENDOR") redirect("/");
+  if (user.role === "VENDOR" || user.role === "KTU") redirect("/");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const f = { region: one("region") || undefined, estate: one("estate") || undefined };
@@ -52,6 +53,11 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
         right={
           canAct ? (
             <div className="flex flex-wrap gap-2">
+              <RefillBackupButton
+                estates={data.regions.flatMap((r) => r.estates.map((e) => ({ id: e.id, code: e.code, region: r.code })))}
+                variant={isOptr ? "secondary" : "primary"}
+                className=""
+              />
               <AddBackupButton regions={data.regions.map((r) => ({ code: r.code, estates: r.estates.map((e) => e.code) }))} />
               {isOptr && <ReceiveVendorButton />}
             </div>
@@ -144,18 +150,13 @@ export default async function StokBackupPage({ searchParams }: { searchParams: P
 
       {user.role !== "ASISTEN_KEBUN" && (
         <Card className="mb-5">
-          <CardHeader title="Stok ROSIT per region" subtitle="Target 10% dari unit aktif region (indikator saja)" />
-          <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
-            {data.perRegion.map((r) => (
-              <div key={r.id} className={cn("rounded-md border px-3 py-2 text-sm", r.stock < r.target ? "border-brand-200 bg-brand-50/40" : "border-slate-200")}>
-                <span className="flex items-center justify-between">
-                  <b className="text-slate-900">{r.code}</b>
-                  <span className={cn("text-xs font-medium", r.stock < r.target ? "text-brand-700" : "text-green-700")}>{r.stock} / {r.target}</span>
-                </span>
-                <span className="mt-1 block text-xs text-slate-500">{r.active.toLocaleString("id-ID")} unit aktif</span>
-              </div>
-            ))}
-          </div>
+          <CardHeader title="Stok ROSIT per region" subtitle="Klik region untuk melihat IMEI yang tersedia · target 10% dari unit aktif (indikator saja)" />
+          <RegionStock
+            regions={data.perRegion.map((r) => ({
+              ...r,
+              units: data.rositStock.filter((u) => u.backupRegionId === r.id).map((u) => ({ id: u.id, imei: u.imei, code: u.backupCode ?? "-" })),
+            }))}
+          />
         </Card>
       )}
 

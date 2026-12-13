@@ -24,7 +24,7 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  /// ASISTEN_KEBUN | ROSIT | OPTR | VENDOR (lihat src/lib/roles.ts)
+  /// ASISTEN_KEBUN | KTU | ROSIT | OPTR | VENDOR (lihat src/lib/roles.ts)
   role          String    @default("ASISTEN_KEBUN")
   /// Label jabatan untuk role ROSIT: "ROSIT" atau "REGMIS"
   jabatan       String?
@@ -34,6 +34,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
   estate        Estate?   @relation("EstateAsisten")
+  /// KTU (Kepala Tata Usaha) estate: hanya mendaftarkan GPS baru
+  ktuEstate     Estate?   @relation("EstateKtu")
   /// Asisten Divisi (login per divisi, mis. BGDE1)
   division      Division? @relation("DivisionAsisten")
   regions       Region[]  @relation("RegionRosit")
@@ -115,6 +117,8 @@ model Estate {
   region        Region   @relation(fields: [regionId], references: [id])
   asistenId     String?  @unique
   asisten       User?    @relation("EstateAsisten", fields: [asistenId], references: [id])
+  ktuId         String?  @unique
+  ktu           User?    @relation("EstateKtu", fields: [ktuId], references: [id])
   ownedDevices  Device[] @relation("OwnerEstate")
   backupStock   Device[] @relation("BackupEstate")
   usedDevices   Device[] @relation("UserEstate")

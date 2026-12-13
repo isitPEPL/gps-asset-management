@@ -116,8 +116,8 @@ export async function getDeviceHistoryAction(imei: string): Promise<{ ok: true; 
       replaces: d.replaces?.imei ?? null,
       replacedBy: d.replacedBy?.imei ?? null,
       loans: d.loans.map((l) => `Dipinjam ${l.estate.code}${l.case ? ` untuk ${l.case.number}` : ""} sejak ${fmtDate(l.sentAt)}`),
-      activeCase: active ? { id: active.id, number: active.number, stage: STAGE_LABEL[active.stage as keyof typeof STAGE_LABEL] } : null,
-      events: d.events.map((e) => ({ id: e.id, at: fmtDateTime(e.occurredAt), text: e.description, caseId: e.case?.id ?? null, caseNumber: e.case?.number ?? null })),
+      activeCase: active && user.role !== "KTU" ? { id: active.id, number: active.number, stage: STAGE_LABEL[active.stage as keyof typeof STAGE_LABEL] } : null,
+      events: d.events.map((e) => ({ id: e.id, at: fmtDateTime(e.occurredAt), text: e.description, caseId: user.role === "KTU" ? null : (e.case?.id ?? null), caseNumber: user.role === "KTU" ? null : (e.case?.number ?? null) })),
     },
   };
 }

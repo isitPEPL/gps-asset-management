@@ -22,7 +22,18 @@ export function DeviceTools({ estates }: { estates: string[] }) {
   );
 }
 
-function AddDevice({ estates, onClose }: { estates: string[]; onClose: () => void }) {
+/** KTU: daftarkan GPS baru untuk estatenya sendiri. */
+export function RegisterDeviceButton({ estate, divisions }: { estate: string; divisions: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-4 border-t border-slate-100 pt-4">
+      <Button type="button" onClick={() => setOpen(true)}>Daftarkan GPS baru</Button>
+      {open && <AddDevice estates={[estate]} fixedEstate={estate} divisions={divisions} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function AddDevice({ estates, fixedEstate, divisions, onClose }: { estates: string[]; fixedEstate?: string; divisions?: string[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<"OPERASIONAL" | "BACKUP">("OPERASIONAL");
@@ -33,7 +44,7 @@ function AddDevice({ estates, onClose }: { estates: string[]; onClose: () => voi
     start(async () => {
       const res = await createDeviceAction({
         imei: get("imei"), assetNo: get("assetNo"), kind, estateCode: get("estate"), regionCode: get("region"),
-        pemanen: get("pemanen"), installDate: get("installDate"), warrantyStart: get("warrantyStart"),
+        pemanen: get("pemanen"), division: get("division"), installDate: get("installDate"), warrantyStart: get("warrantyStart"),
       });
       if (!res.ok) return setError(res.error);
       toast.success(`Perangkat ${get("imei")} ditambahkan.`);
@@ -43,41 +54,56 @@ function AddDevice({ estates, onClose }: { estates: string[]; onClose: () => voi
   }
 
   return (
-    <Modal title="Tambah perangkat" subtitle="Daftarkan GPS operasional baru atau unit backup." onClose={onClose}>
+    <Modal
+      title={fixedEstate ? `Daftarkan GPS baru · ${fixedEstate}` : "Tambah perangkat"}
+      subtitle={fixedEstate ? "Perangkat langsung aktif tanpa persetujuan." : "Daftarkan GPS operasional baru atau unit backup."}
+      onClose={onClose}
+    >
       <form action={submit} className="space-y-4">
         <div className="flex gap-4 text-sm">
           {(["OPERASIONAL", "BACKUP"] as const).map((k) => (
             <label key={k} className="flex items-center gap-1.5">
-              <input type="radio" className="accent-brand-700" checked={kind === k} onChange={() => setKind(k)} /> {k === "OPERASIONAL" ? "GPS operasional" : "Unit backup ROSIT"}
+              <input type="radio" className="accent-brand-700" checked={kind === k} onChange={() => setKind(k)} /> {k === "OPERASIONAL" ? "Dipakai pemanen" : "Backup estate"}
             </label>
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><Label required>IMEI (15 digit)</Label><Input name="imei" inputMode="numeric" maxLength={15} required /></div>
           <div><Label>No. aset</Label><Input name="assetNo" placeholder={kind === "BACKUP" ? "Kode BCK dibuat otomatis" : "GPS-SBNE-027"} /></div>
-          {kind === "OPERASIONAL" ? (
-            <>
-              <div>
-                <Label required>Estate</Label>
-                <Select name="estate" required defaultValue="">
-                  <option value="" disabled>Pilih estate</option>
-                  {estates.map((e) => <option key={e}>{e}</option>)}
-                </Select>
-              </div>
-              <div><Label>Pemanen</Label><Input name="pemanen" /></div>
-            </>
+          {fixedEstate ? (
+            <input type="hidden" name="estate" value={fixedEstate} />
           ) : (
             <div>
-              <Label required>Estate pemilik stok backup</Label>
+              <Label required>{kind === "BACKUP" ? "Estate pemilik stok backup" : "Estate"}</Label>
               <Select name="estate" required defaultValue="">
                 <option value="" disabled>Pilih estate</option>
                 {estates.map((e) => <option key={e}>{e}</option>)}
               </Select>
-              <p className="mt-1 text-xs text-slate-500">Dipegang ROSIT region estate ini.</p>
+              {kind === "BACKUP" && <p className="mt-1 text-xs text-slate-500">Disimpan sebagai backup di estate ini.</p>}
             </div>
           )}
-          <div><Label>Tanggal install</Label><Input name="installDate" type="date" /></div>
-          <div><Label>Tanggal beli / mulai garansi</Label><Input name="warrantyStart" type="date" /><p className="mt-1 text-xs text-slate-500">Kosong = sama dengan tanggal install.</p></div>
+          {kind === "OPERASIONAL" && (
+            <>
+              <div>
+                <Label>Divisi</Label>
+                {divisions?.length ? (
+                  <Select name="division" defaultValue="">
+                    <option value="">Tanpa divisi</option>
+                    {divisions.map((d) => <option key={d}>{d}</option>)}
+                  </Select>
+                ) : (
+                  <Input name="division" placeholder="mis. SMSE1" />
+                )}
+              </div>
+              <div><Label required={!!fixedEstate}>Pemanen</Label><Input name="pemanen" required={!!fixedEstate} /></div>
+            </>
+          )}
+          {!fixedEstate && <div><Label>Tanggal install</Label><Input name="installDate" type="date" /></div>}
+          <div>
+            <Label required={!!fixedEstate}>{fixedEstate ? "Tanggal beli" : "Tanggal beli / mulai garansi"}</Label>
+            <Input name="warrantyStart" type="date" required={!!fixedEstate} />
+            <p className="mt-1 text-xs text-slate-500">{fixedEstate ? "Garansi dihitung 1 tahun dari tanggal ini." : "Kosong = sama dengan tanggal install."}</p>
+          </div>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 border-t border-slate-100 pt-4">

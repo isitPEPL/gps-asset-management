@@ -86,6 +86,14 @@ Menggantikan model "backup estate dipegang ROSIT" (Q60–Q61). Tiga lapis stok, 
 6. Tidak ada SLA/hitung mundur; notifikasi antar pihak di aplikasi saja, tanpa email (Q71). Versi Simple tidak diubah (Q72).
 Kode backup: `BCK-[ESTATE]-NNN` (backup estate) dan `BCK-[REGION]-NNN` (stok ROSIT, mis. `BCK-SUMSEL1-001`). Data pinjaman model lama (`BackupLoan`) tetap bisa "Catat kembali".
 
+## Revisi 13 Des 2026 — hanya versi Advanced
+1. Role baru KTU (Kepala Tata Usaha), satu per estate; untuk sekarang hanya registrasi GPS baru, di luar alur kasus. GPS langsung aktif tanpa persetujuan.
+2. Berita Acara = satu file yang sudah ditandatangani manager kebun (PDF/Word), wajib; tidak ada template atau cetak BA.
+3. ROSIT wajib mengunggah bukti GPS dan surat terima sebelum mengirim ke OPTR.
+4. Isi ulang backup memakai checklist unit; tidak perlu nomor surat jalan.
+5. Unit backup pengganti dipilih Asisten Kebun (KTU hanya registrasi). Asisten Kebun dan KTU masing-masing hanya satu estate.
+6. Daftar kasus menampilkan lama di tahap sekarang dan total durasi kasus selesai.
+
 ## Lainnya
 - Nomor kasus `GPS-{tahun}-{urut 3 digit}`. **(default)**
 - Master data dari data GPS SSH (lihat atas); OPTR punya Kelola User (tambah, edit nama/email, reset password), Tambah/Import perangkat, dan Edit perangkat.

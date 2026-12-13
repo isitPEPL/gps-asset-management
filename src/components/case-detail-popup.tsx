@@ -59,7 +59,7 @@ function CaseSummaryView({ c, onClose }: { c: CaseSummary; onClose: () => void }
         </div>
         <div className="flex flex-wrap gap-2">
           {c.isImported && <Badge tone="info">Data impor</Badge>}
-          <Badge tone={c.isFinal ? "ok" : "blue"}>{c.stageLabel}{c.isFinal ? "" : " · Berjalan"}</Badge>
+          <Badge tone={c.isFinal ? "ok" : "blue"}>{c.stageLabel}{c.isFinal ? (c.totalDuration ? ` · ${c.totalDuration}` : "") : " · Berjalan"}</Badge>
         </div>
       </div>
 
@@ -91,6 +91,7 @@ function CaseSummaryView({ c, onClose }: { c: CaseSummary; onClose: () => void }
               <span className="w-24 shrink-0 text-xs text-slate-500">{t.date ?? "—"}</span>
               <span className="w-28 shrink-0 font-medium text-slate-800">{t.role}</span>
               <span className="flex-1 text-slate-700">{t.label}</span>
+              {t.duration && <span className="shrink-0 text-xs text-slate-500">{t.duration}</span>}
               {t.state === "done" ? <Badge tone="ok">Selesai</Badge> : t.state === "current" ? <Badge tone="blue">Berjalan</Badge> : <Badge tone="info">Belum dijalankan</Badge>}
             </li>
           ))}

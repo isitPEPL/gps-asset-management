@@ -39,7 +39,7 @@ export async function listDevices(user: CurrentUser, f: DeviceFilters) {
     prisma.device.count({ where }),
     prisma.device.findMany({
       where,
-      include: { userEstate: { include: { region: true } }, ownerEstate: true, backupRegion: true, vendor: true },
+      include: { userEstate: { include: { region: true } }, ownerEstate: true, backupRegion: true, backupEstate: true, vendor: true },
       orderBy: [{ kind: "asc" }, { imei: "asc" }],
       skip: (f.page - 1) * DEVICE_PAGE_SIZE,
       take: DEVICE_PAGE_SIZE,
@@ -99,7 +99,7 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
     loans: { where: { returnedAt: null }, include: { estate: true, case: { select: { id: true, number: true } } } },
   } satisfies Prisma.DeviceInclude;
 
-  const [units, optrUnits, needs, activeByEstate] = await Promise.all([
+  const [units, optrUnits, needs, activeByEstate, rositStock] = await Promise.all([
     prisma.device.findMany({
       where: {
         kind: "BACKUP",
@@ -132,6 +132,14 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
       where: { kind: "OPERASIONAL", status: { in: ["AKTIF", "REPAIR"] }, userEstate: { regionId: { in: regionIds } } },
       _count: { _all: true },
     }),
+    // Stok ROSIT region tidak ikut filter estate.
+    user.role === "ASISTEN_KEBUN"
+      ? Promise.resolve([])
+      : prisma.device.findMany({
+          where: { kind: "BACKUP", status: "BACKUP", backupRegionId: { in: regionIds }, backupEstateId: null, loans: { none: { returnedAt: null } } },
+          select: { id: true, imei: true, backupCode: true, backupRegionId: true },
+          orderBy: { backupCode: "asc" },
+        }),
   ]);
   const activeCount = new Map(activeByEstate.map((g) => [g.userEstateId, g._count._all]));
 
@@ -149,7 +157,7 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
     .filter((r) => regionIds.includes(r.id))
     .map((r) => {
       const active = r.estates.reduce((n, e) => n + (activeCount.get(e.id) ?? 0), 0);
-      const stock = units.filter((u) => u.backupRegionId === r.id && !u.backupEstateId && !u.loans.length).length;
+      const stock = rositStock.filter((u) => u.backupRegionId === r.id).length;
       return { id: r.id, code: r.code, active, stock, target: target(active) };
     });
 
@@ -157,6 +165,7 @@ export async function backupOverview(user: CurrentUser, f: { region?: string; es
   return {
     regions,
     units,
+    rositStock,
     optrUnits,
     needs,
     perEstate,
