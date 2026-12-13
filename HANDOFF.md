@@ -33,13 +33,13 @@ Aturan:
 - **Stok Backup – flow senior** (Q65–Q72, lihat `docs/keputusan.md`; menggantikan Q60–Q61): backup di estate dipakai langsung & permanen (`Case.swapDeviceId`, `swapBackupTx`), GPS rusak berakhir di stok ROSIT (aksi workflow `TO_STOCK`, `toRositStockTx`), ROSIT isi ulang backup estate (`moveBackup`), OPTR terima stok vendor & kirim ke ROSIT (`receiveVendorStock`, `sendStockToRosit`). UI: `stok-backup/page.tsx`, `stok-backup/backup-inventory.tsx`, `components/backup-buttons.tsx`, `components/case-backup-panel.tsx`, pilihan di Berita Acara (`stage-form.tsx`). Lokasi unit backup: `backupEstateId` terisi = di estate; hanya `backupRegionId` = stok ROSIT; keduanya kosong = di OPTR. Stok saat ini **0 unit** — perlu diisi.
 - Belum dibuat: export dashboard PDF/gambar (digabung dengan pekerjaan PDF), "kasus tertahan lama" (menunggu senior, terkait SLA), notifikasi, PDF per kasus, export Excel.
 
-### Revisi 13 Des 2026 (hanya Advanced) — kode selesai & diuji lokal, **BELUM commit, BELUM deploy, database asli BELUM diubah**
+### Revisi 13 Des 2026 (hanya Advanced) — sudah commit & deploy ke Vercel; database asli sudah dimigrasi
 - **Role `KTU`** (Kepala Tata Usaha, satu per estate, `Estate.ktuId`): hanya mendaftarkan GPS baru (dipakai pemanen / backup estate), langsung aktif. Akun `ktu.[estate]@demo.local` lewat `npm run db:ktu` (`prisma/add-ktu.ts`, aditif). OPTR tetap bisa mendaftarkan.
 - **Berita Acara**: wajib unggah file bertanda tangan manager (PDF/Word, maks 5 MB); foto kerusakan opsional.
 - **Verifikasi ROSIT**: wajib "Bukti GPS" dan "Surat terima" sebelum Kirim ke OPTR.
 - **Isi ulang backup**: checklist unit stok ROSIT (No, Region, Estate, IMEI), tanpa nomor surat jalan; kartu region bisa diklik untuk melihat IMEI (`stok-backup/region-stock.tsx`).
 - **Durasi** (`src/lib/duration.ts`): kolom "Lama" di "Menunggu tindakan saya", "Selesai · N hari" di "Semua kasus", lama per tahap di popup detail. Dihitung per 24 jam dibulatkan ke bawah, jadi jumlah per tahap bisa lebih kecil dari total.
-- **Sebelum dipakai di database asli** (perlu izin user, urut): (1) migrasi aditif `20261213000000_estate_ktu` (`npm run db:deploy`) — kode baru **gagal** tanpa ini; (2) `npm run db:ktu`; (3) izinkan tipe Word di bucket Supabase Storage; (4) baru deploy.
+- **Di database asli (13 Des 2026):** migrasi `20261213000000_estate_ktu` diterapkan, 73 akun KTU dibuat (`db:ktu`), bucket Supabase menerima Word; deploy produksi sesudahnya. Di situs online baru halaman login yang dicek.
 
 ---
 
